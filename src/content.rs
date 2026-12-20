@@ -187,6 +187,25 @@ fn sort_docs(docs: &mut [Doc], sort: &str) {
     });
 }
 
+pub fn slugify(s: &str) -> String {
+    let slug: String = s.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+    slug.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-")
+}
+
+fn check_filters(docs: &[Doc], c: &Collection) {
+    for f in &c.filters {
+        let mut seen: std::collections::HashMap<String, String> = Default::default();
+        for v in docs.iter().flat_map(|d| d.values(f)) {
+            let slug = slugify(v);
+            if slug.is_empty() {
+                eprintln!("jake: warning: {} filter '{f}' value '{v}' has no letters or digits, skipped", c.name);
+            } else if let Some(other) = seen.insert(slug, v.clone()).filter(|o| o.to_lowercase() != v.to_lowercase()) {
+                eprintln!("jake: warning: {} filter '{f}' values '{other}' and '{v}' share one page", c.name);
+            }
+        }
+    }
+}
+
 pub fn load(pages_dir: &Path, collections: &[Collection]) -> Result<Site, String> {
     let mut pages = read_docs(pages_dir, false)?;
     pages.sort_by(|a, b| (a.order, &a.title).cmp(&(b.order, &b.title)));
@@ -206,6 +225,7 @@ pub fn load(pages_dir: &Path, collections: &[Collection]) -> Result<Site, String
         if let Some(d) = docs.iter().find(|d| taken.clone().any(|t| t.eq_ignore_ascii_case(&d.slug))) {
             return Err(format!("{}/{}.md: '{}' is a reserved name in this collection", c.folder, d.slug, d.slug));
         }
+        check_filters(&docs, c);
         site.collections.push(docs);
     }
     if let Some(p) = site.pages.iter().find(|p| p.slug == "img" || collections.iter().any(|c| c.url.eq_ignore_ascii_case(&p.slug))) {

@@ -1,12 +1,12 @@
 :root {
-  color-scheme: dark;
-  --bg: #282a36;
-  --fg: #f8f8f2;
-  --muted: #9aa5d0;
-  --accent: #bd93f9;
-  --accent-fg: #282a36;
-  --card: #21222c;
-  --card-hover: #343746;
-  --card-border: #44475a;
+  color-scheme: light dark;
+  --bg: light-dark(#fffbeb, #282a36);
+  --fg: light-dark(#1f1f1f, #f8f8f2);
+  --muted: light-dark(#6c664b, #9aa5d0);
+  --accent: light-dark(#644ac9, #bd93f9);
+  --accent-fg: light-dark(#fffbeb, #282a36);
+  --card: light-dark(#f5f0d8, #21222c);
+  --card-hover: light-dark(#ece6c6, #343746);
+  --card-border: light-dark(#d9d2ac, #44475a);
   --radius: 10px;
 }

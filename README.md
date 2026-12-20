@@ -207,7 +207,7 @@ Each built-in follows an established theme. Run `jake templates` to list them:
 | `catppuccin` (default) | Catppuccin Latte / Mocha |
 | `tokyo-night` | Tokyo Night Day / Night |
 | `rose-pine` | Rosé Pine Dawn / Main |
-| `dracula` | Dracula (dark only) |
+| `dracula` | Dracula (Alucard in light mode) |
 | `nord` | Nord |
 | `gruvbox` | Gruvbox light / dark |
 | `github` | GitHub light / dark |
@@ -215,7 +215,7 @@ Each built-in follows an established theme. Run `jake templates` to list them:
 | `vercel` | Vercel Geist, black and white |
 | `grid` | flat boxed layout with connected hairlines |
 
-All but `dracula` follow the visitor's light or dark setting; `theme = "light"` or `"dark"` forces one.
+All follow the visitor's light or dark setting; `theme = "light"` or `"dark"` forces one.
 Preview one without editing anything: `cargo run --release -- --template nord`.
 
 **Tweak a theme** with the `[colors]` table. Keys: `bg`, `fg`, `muted`, `accent`, `accent-fg`, `card`, `card-hover`, `card-border`, `radius`, and `line` (grid only).
