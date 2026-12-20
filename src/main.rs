@@ -15,27 +15,79 @@ struct Options {
 }
 
 fn watch_paths(config: &str, data: &Data) -> Vec<PathBuf> {
-    let mut watch = vec![PathBuf::from(config), PathBuf::from(&data.content.pages), PathBuf::from(&data.content.blog)];
+    let mut watch = vec![PathBuf::from(config), PathBuf::from(&data.content.pages)];
+    watch.extend(data.collections.iter().map(|c| PathBuf::from(&c.folder)));
     watch.extend(data.template.ends_with(".css").then(|| PathBuf::from(&data.template)));
     watch.extend(data.custom_css_file.iter().map(PathBuf::from));
     watch
 }
 
+fn merge(a: &mut toml::Value, b: toml::Value) {
+    match (a, b) {
+        (toml::Value::Table(x), toml::Value::Table(y)) => {
+            for (k, v) in y {
+                match x.get_mut(&k) {
+                    Some(e) => merge(e, v),
+                    None => { x.insert(k, v); }
+                }
+            }
+        }
+        (a, b) => *a = b,
+    }
+}
+
 fn build(o: &Options) -> Result<Vec<PathBuf>, String> {
     let text = fs::read_to_string(&o.config).map_err(|e| format!("{}: {e}", o.config))?;
-    let raw: toml::Value = toml::from_str(&text).map_err(|e| format!("{}: {e}", o.config))?;
+    let mut raw: toml::Value = toml::from_str(&text).map_err(|e| format!("{}: {e}", o.config))?;
     config::warn_unknown_keys(&raw);
-    let mut data: Data = raw.try_into().map_err(|e| format!("{}: {e}", o.config))?;
-    if let Some(t) = &o.template { data.template = t.clone(); }
-    data.validate()?;
-    let watch = watch_paths(&o.config, &data);
-    let site = content::load(Path::new(&data.content.pages), Path::new(&data.content.blog), &data.content.blog_url)?;
-    for (path, text) in render::build(&data, &site)? {
+    let languages = raw.as_table_mut().and_then(|t| t.remove("languages"));
+    let load = |raw: toml::Value| -> Result<Data, String> {
+        let mut data: Data = raw.try_into().map_err(|e| format!("{}: {e}", o.config))?;
+        if let Some(t) = &o.template { data.template = t.clone(); }
+        if data.theme == "system" { data.theme = "auto".into(); }
+        data.validate()?;
+        Ok(data)
+    };
+    let mut datas = vec![load(raw.clone())?];
+    let mut langs = vec![(datas[0].lang.clone(), datas[0].label.clone().unwrap_or_else(|| datas[0].lang.to_uppercase()), String::new())];
+    for (code, over) in languages.and_then(|l| l.as_table().cloned()).unwrap_or_default() {
+        if code.is_empty() || code == "img" || !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            return Err(format!("invalid language code '{code}'"));
+        }
+        if langs.iter().any(|l| l.0 == code) { return Err(format!("language '{code}' is listed twice")); }
+        let mut merged = raw.clone();
+        merge(&mut merged, over);
+        if let Some(t) = merged.as_table_mut() {
+            t.insert("lang".into(), toml::Value::String(code.clone()));
+            t.remove("label");
+        }
+        let mut data = load(merged)?;
+        data.label = None;
+        langs.push((code.clone(), langs_label(&text, &code), format!("{code}/")));
+        data.prefix = format!("{code}/");
+        datas.push(data);
+    }
+    for d in &mut datas { d.langs = langs.clone(); }
+    let mut watch = vec![];
+    let mut sites = vec![];
+    for data in datas {
+        watch.extend(watch_paths(&o.config, &data));
+        let site = content::load(Path::new(&data.content.pages), &data.collections)?;
+        sites.push((data, site));
+    }
+    for (path, text) in render::build(&sites)? {
         let path = Path::new(&o.out).join(path);
         fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
         fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(watch)
+}
+
+fn langs_label(text: &str, code: &str) -> String {
+    toml::from_str::<toml::Value>(text)
+        .ok()
+        .and_then(|v| v.get("languages")?.get(code)?.get("label")?.as_str().map(String::from))
+        .unwrap_or_else(|| code.to_uppercase())
 }
 
 fn new_theme(name: &str) -> Result<(), String> {

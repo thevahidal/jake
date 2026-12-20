@@ -95,6 +95,19 @@ h1 { margin: 0; font-size: clamp(1.9rem, 6vw, 2.75rem); line-height: 1.1; letter
 .note { margin: 0; color: var(--muted); }
 
 footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+footer p { margin: .2rem 0; }
+.footer-links { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin: .4rem 0; }
+.share.theme-toggle { right: 4.2rem; }
+.share.theme-toggle.first { right: 1rem; }
+.langs { display: flex; gap: .25rem; margin-inline-start: auto; }
+.filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.2rem; }
+.tag { padding: .3rem .8rem; border-radius: 999px; font-size: .82rem; color: var(--muted); text-decoration: none; border: 1px solid var(--card-border); }
+.tag:hover, .tag[aria-current] { color: var(--fg); border-color: var(--accent); }
+.search input { width: 100%; padding: .75rem 1rem; margin: 0 0 1.2rem; font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); }
+.pager { display: flex; justify-content: space-between; align-items: center; margin: 1.6rem 0 0; color: var(--muted); font-size: .88rem; }
+.pager a { color: var(--fg); text-decoration: none; }
+.pager a:hover { color: var(--accent); }
+html[dir="rtl"] :is(.prose, .doc-head, .card .text, .hero, .section-head) { text-align: right; }
 footer a { color: inherit; text-underline-offset: 3px; }
 :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -222,6 +235,8 @@ details.section > summary { margin-bottom: 1rem; }
 @media (max-width: 30rem) {
   .page { padding-inline: 1rem; }
   .share { top: .6rem; right: .6rem; }
+  .share.theme-toggle { right: 3.6rem; }
+  .share.theme-toggle.first { right: .6rem; }
   .subscribe { flex-direction: column; }
   .subscribe button { padding: .8rem; }
   .items.row .card { flex: 1 1 100%; }

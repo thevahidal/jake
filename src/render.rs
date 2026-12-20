@@ -1,5 +1,6 @@
-use crate::config::{Data, Item, Link, Section};
+use crate::config::{Collection, Data, Item, Link, Section};
 use crate::content::{Doc, Site};
+use std::collections::BTreeMap;
 use maud::{html, Markup, PreEscaped, DOCTYPE};
 use std::fs;
 
@@ -21,6 +22,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
 const SCRIPT: &str = r#"const $=s=>document.querySelectorAll(s),now=Date.now();
 $('[data-from],[data-until]').forEach(e=>{const f=e.dataset.from,u=e.dataset.until;if((f&&now<Date.parse(f))||(u&&now>Date.parse(u)))e.hidden=true});
 document.addEventListener('click',e=>{const a=e.target.closest('a.card,a.card-link,a.chip,a.social');if(!a)return;const w=a.dataset.warning;if(w&&!confirm(w)){e.preventDefault();return}window.gtag&&gtag('event','select_content',{content_type:'link',item_id:a.href})});
+$('[data-theme-toggle]').forEach(b=>{const o=['auto','light','dark'],n=JSON.parse(b.dataset.names),g=()=>{try{return localStorage.getItem('jake-theme')}catch(_){return null}},s=t=>{document.documentElement.dataset.theme=t;b.title=b.ariaLabel=b.dataset.label+': '+n[t]};s(g()||b.dataset.default);b.onclick=()=>{const t=o[(o.indexOf(g()||b.dataset.default)+1)%3];try{localStorage.setItem('jake-theme',t)}catch(_){}s(t)}});
 $('[data-share]').forEach(b=>b.onclick=async()=>{const d={title:document.title,url:location.href};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);b.classList.add('done');setTimeout(()=>b.classList.remove('done'),1800)}}catch(_){}});"#;
 
 fn template_css(name: &str) -> Result<String, String> {
@@ -252,19 +254,17 @@ fn social(item: &Item) -> Markup {
     let title = item.title.as_deref().unwrap_or_default();
     html! {
         @if let Some(url) = &item.url {
-            a class="social" href=(url) target="_blank" rel="noopener" aria-label=(title) title=(title) {
+            a class="social" href=(url) target=[(!url.starts_with("mailto:")).then_some("_blank")] rel="noopener" aria-label=(title) title=(title) {
                 @if let Some(src) = &item.icon { (icon(src)) } @else { (title) }
             }
         }
     }
 }
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-fn pretty_date(iso: &str) -> String {
+fn pretty_date(iso: &str, months: &[String]) -> String {
     let part = |r: std::ops::Range<usize>| iso.get(r).and_then(|v| v.parse::<usize>().ok());
     match (part(0..4), part(5..7), part(8..10)) {
-        (Some(y), Some(m @ 1..=12), Some(d)) => format!("{} {d}, {y}", MONTHS[m - 1]),
+        (Some(y), Some(m @ 1..=12), Some(d)) => format!("{} {d}, {y}", months[m - 1]),
         _ => iso.to_string(),
     }
 }
@@ -273,30 +273,123 @@ fn xml(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-fn head(data: &Data, site: &Site, root: &str, title: &str, description: Option<&str>) -> Result<Markup, String> {
-    let image = data.image.as_deref().map(|i| match asset(i) {
+fn js(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o += "\\\"",
+            '\\' => o += "\\\\",
+            '<' => o += "\\u003c",
+            c if (c as u32) < 32 => o.push(' '),
+            c => o.push(c),
+        }
+    }
+    o + "\""
+}
+
+fn up(data: &Data) -> String {
+    "../".repeat(data.prefix.matches('/').count())
+}
+
+fn base(data: &Data) -> &str {
+    data.base_url.trim_end_matches('/')
+}
+
+fn slugify(s: &str) -> String {
+    let slug: String = s.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+    slug.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-")
+}
+
+#[derive(Default)]
+struct Meta {
+    title: String,
+    description: Option<String>,
+    path: String,
+    kind: &'static str,
+    image: Option<String>,
+    keywords: Option<String>,
+    published: Option<String>,
+    modified: Option<String>,
+    author: Option<String>,
+    canonical: Option<String>,
+    noindex: bool,
+    prev: Option<String>,
+    next: Option<String>,
+}
+
+fn json_ld(data: &Data, m: &Meta, url: &str, image: Option<&str>, description: Option<&str>) -> String {
+    let opt = |k: &str, v: Option<&str>| v.map(|v| format!(",\"{k}\":{}", js(v))).unwrap_or_default();
+    let (kind, extra) = match m.kind {
+        "article" => {
+            let author = m.author.as_deref().unwrap_or(&data.name);
+            ("BlogPosting", format!(
+                ",\"headline\":{}{}{}{},\"author\":{{\"@type\":\"Person\",\"name\":{}}},\"mainEntityOfPage\":{}",
+                js(&m.title), opt("datePublished", m.published.as_deref()), opt("dateModified", m.modified.as_deref().or(m.published.as_deref())),
+                opt("image", image), js(author), js(url)
+            ))
+        }
+        "collection" => ("CollectionPage", format!(",\"name\":{}", js(&m.title))),
+        "home" => ("WebSite", format!(",\"name\":{}", js(&data.name))),
+        _ => ("WebPage", format!(",\"name\":{}", js(&m.title))),
+    };
+    format!("{{\"@context\":\"https://schema.org\",\"@type\":\"{kind}\",\"url\":{}{}{extra}}}", js(url), opt("description", description))
+}
+
+fn head(data: &Data, site: &Site, root: &str, m: &Meta) -> Result<Markup, String> {
+    let has_base = !data.base_url.is_empty();
+    let abs = |path: &str| format!("{}/{path}", base(data));
+    let url = m.canonical.clone().unwrap_or_else(|| abs(&m.path));
+    let image = m.image.as_deref().or(data.image.as_deref()).map(|i| match asset(i) {
         a if a.starts_with("http") => a,
-        a => format!("{}/{a}", data.base_url.trim_end_matches('/')),
+        a => format!("{}/{a}", base(data)),
     });
     let image = image.as_deref();
+    let description = m.description.as_deref().or(data.description.as_deref());
+    let keywords = m.keywords.as_deref().or(data.keywords.as_deref());
+    let article = m.kind == "article";
     let css = css(data)?;
+    let ld = json_ld(data, m, &url, image, description);
     Ok(html! {
         head {
             meta charset="utf-8";
             meta name="viewport" content="width=device-width, initial-scale=1";
-            title { (title) }
+            title { (m.title) }
             meta name="description" content=[description];
-            meta name="keywords" content=[data.keywords.as_deref()];
-            meta property="og:title" content=(title);
+            meta name="keywords" content=[keywords];
+            meta name="author" content=[m.author.as_deref()];
+            @if m.noindex { meta name="robots" content="noindex,follow"; }
+            @if has_base { link rel="canonical" href=(url); }
+            @if has_base { @if let Some(p) = &m.prev { link rel="prev" href=(abs(p)); } }
+            @if has_base { @if let Some(n) = &m.next { link rel="next" href=(abs(n)); } }
+            meta property="og:type" content=(if article { "article" } else { "website" });
+            meta property="og:site_name" content=(data.name);
+            meta property="og:title" content=(m.title);
             meta property="og:description" content=[description];
+            @if has_base { meta property="og:url" content=(url); }
             meta property="og:image" content=[image];
-            meta name="twitter:card" content="summary_large_image";
-            meta name="twitter:title" content=(title);
+            @if article {
+                meta property="article:published_time" content=[m.published.as_deref()];
+                meta property="article:modified_time" content=[m.modified.as_deref().or(m.published.as_deref())];
+            }
+            meta name="twitter:card" content=(if image.is_some() { "summary_large_image" } else { "summary" });
+            meta name="twitter:title" content=(m.title);
             meta name="twitter:description" content=[description];
             meta name="twitter:image" content=[image];
             @if let Some(i) = &data.image { link rel="icon" href=(format!("{root}{}", asset(i))); }
-            @if !site.posts.is_empty() && !data.base_url.is_empty() { link rel="alternate" type="application/atom+xml" title=(data.name) href=(format!("{root}{}/feed.xml", data.content.blog_url)); }
+            @if has_base && m.kind == "home" && data.langs.len() > 1 {
+                @for (code, _, prefix) in &data.langs { link rel="alternate" hreflang=(code) href=(abs(prefix)); }
+                link rel="alternate" hreflang="x-default" href=(abs(&data.langs[0].2));
+            }
+            @if has_base {
+                @for (c, docs) in data.collections.iter().zip(&site.collections) {
+                    @if c.feed && !docs.is_empty() {
+                        link rel="alternate" type="application/atom+xml" title=(c.name) href=(format!("{root}{}{}/feed.xml", data.prefix, c.url));
+                    }
+                }
+            }
             @if let Some(u) = &data.font_url { link rel="stylesheet" href=(u); }
+            @if data.theme_toggle { script { (PreEscaped(THEME_EARLY)) } }
+            script type="application/ld+json" { (PreEscaped(ld)) }
             style { (PreEscaped(css)) }
             @if let Some(id) = &data.gtag_id {
                 script async src=(format!("https://www.googletagmanager.com/gtag/js?id={id}")) {}
@@ -311,41 +404,74 @@ fn head(data: &Data, site: &Site, root: &str, title: &str, description: Option<&
 }
 
 fn site_nav(data: &Data, site: &Site, root: &str, current: &str) -> Markup {
-    let home = if root.is_empty() { "./".to_string() } else { root.to_string() };
-    let mut links = vec![("Home".to_string(), home, String::new())];
+    let lr = format!("{root}{}", data.prefix);
+    let lr = if lr.is_empty() { "./".to_string() } else { lr };
+    let mut links = vec![(data.text.home.clone(), lr.clone(), String::new())];
+    let lr = lr.trim_start_matches("./");
     for p in site.pages.iter().filter(|p| p.nav) {
-        links.push((p.title.clone(), format!("{root}{}/", p.slug), p.slug.clone()));
+        links.push((p.title.clone(), format!("{lr}{}/", p.slug), p.slug.clone()));
     }
-    if !site.posts.is_empty() {
-        links.push(("Blog".into(), format!("{root}{}/", data.content.blog_url), data.content.blog_url.clone()));
+    for (c, docs) in data.collections.iter().zip(&site.collections) {
+        if !docs.is_empty() { links.push((c.name.clone(), format!("{lr}{}/", c.url), c.url.clone())); }
     }
+    let langs = data.langs.len() > 1;
     html! {
-        @if links.len() > 1 {
+        @if links.len() > 1 || langs {
             nav class="site-nav" aria-label="Site" {
                 @for (label, href, key) in &links { a href=(href) aria-current=[(key == current).then_some("page")] { (label) } }
+                @if langs {
+                    span class="langs" {
+                        @for (code, label, prefix) in &data.langs {
+                            @let href = format!("{root}{prefix}");
+                            a href=(if href.is_empty() { "./" } else { &href }) hreflang=(code) lang=(code) aria-current=[(*code == data.lang).then_some("true")] { (label) }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-fn shell(data: &Data, site: &Site, root: &str, current: &str, title: &str, description: Option<&str>, split: bool, body: Markup) -> Result<String, String> {
+fn shell(data: &Data, site: &Site, root: &str, current: &str, meta: &Meta, split: bool, body: Markup) -> Result<String, String> {
     Ok(html! {
         (DOCTYPE)
-        html lang=(data.lang) data-theme=(data.theme) data-template=(data.template) data-page=[split.then_some("split")] {
-            (head(data, site, root, title, description)?)
+        html lang=(data.lang) dir=(data.direction()) data-theme=(data.theme) data-template=(data.template) data-page=[split.then_some("split")] {
+            (head(data, site, root, meta)?)
             body {
                 div class="page" {
                     @if data.share {
-                        button class="share" type="button" data-share aria-label="Share this page" title="Share" {
+                        button class="share" type="button" data-share aria-label=(data.text.share) title=(data.text.share) {
                             svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {
                                 path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" {}
                             }
                         }
                     }
+                    @if data.theme_toggle {
+                        button class={"share theme-toggle" @if !data.share { " first" }} type="button" data-theme-toggle data-default=(data.theme)
+                            data-label=(data.text.theme)
+                            data-names=(format!("{{\"auto\":{},\"light\":{},\"dark\":{}}}", js(&data.text.system), js(&data.text.light), js(&data.text.dark)))
+                            aria-label=(data.text.theme) title=(data.text.theme) {
+                            svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" {
+                                circle cx="12" cy="12" r="9" {}
+                                path d="M12 3v18" {}
+                                path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" {}
+                            }
+                        }
+                    }
                     (site_nav(data, site, root, current))
                     (body)
-                    @if data.footer {
-                        footer { "Made with " a href="https://github.com/thevahidal/jake" target="_blank" rel="noopener" { "Jake" } }
+                    @if data.footer || data.footer_text.is_some() || !data.footer_links.is_empty() {
+                        footer {
+                            @if let Some(t) = &data.footer_text { p class="footer-text" { (t) } }
+                            @if !data.footer_links.is_empty() {
+                                nav class="footer-links" aria-label="Footer" {
+                                    @for l in &data.footer_links { a href=(l.url) { (l.title) } }
+                                }
+                            }
+                            @if data.footer {
+                                p { (data.text.made_with) " " a href="https://github.com/thevahidal/jake" target="_blank" rel="noopener" { "Jake" } }
+                            }
+                        }
                     }
                 }
                 script { (PreEscaped(SCRIPT)) }
@@ -378,61 +504,221 @@ fn home(data: &Data, site: &Site) -> Result<String, String> {
         }
         main { @for s in &sections { (s) } }
     };
-    shell(data, site, "", "", &data.name, data.description.as_deref(), data.page_layout == "split", body)
+    let meta = Meta { title: data.name.clone(), description: data.description.clone(), path: data.prefix.clone(), kind: "home", ..Default::default() };
+    shell(data, site, &up(data), "", &meta, data.page_layout == "split", body)
 }
 
-fn doc_page(data: &Data, site: &Site, doc: &Doc, root: &str, current: &str) -> Result<String, String> {
-    let title = format!("{} \u{b7} {}", doc.title, data.name);
+fn filter_links(data: &Data, c: &Collection, doc: &Doc, root: &str) -> Markup {
+    html! {
+        @for f in &c.filters {
+            @for v in doc.values(f) {
+                @if !slugify(v).is_empty() {
+                    " \u{b7} " a href=(format!("{root}{}{}/{f}/{}/", data.prefix, c.url, slugify(v))) { (v) }
+                }
+            }
+        }
+    }
+}
+
+fn doc_page(data: &Data, site: &Site, doc: &Doc, c: Option<&Collection>, root: &str) -> Result<String, String> {
     let minutes = doc.words.div_ceil(200).max(1);
+    let path = match c {
+        Some(c) => format!("{}{}/{}/", data.prefix, c.url, doc.slug),
+        None => format!("{}{}/", data.prefix, doc.slug),
+    };
     let body = html! {
         article class="prose" {
             header class="doc-head" {
                 h1 { (doc.title) }
-                @if let Some(d) = &doc.date {
-                    p class="meta" { time datetime=(d) { (pretty_date(d)) } " \u{b7} " (minutes) " min read" @if !doc.tags.is_empty() { " \u{b7} " (doc.tags.join(", ")) } }
-                }
-            }
-            (PreEscaped(doc.html.replace("=\"img/", &format!("=\"{root}img/"))))
-            @if doc.date.is_some() { p class="back" { a href=(format!("{root}{}/", data.content.blog_url)) { "\u{2190} All posts" } } }
-        }
-    };
-    shell(data, site, root, current, &title, doc.description.as_deref(), false, body)
-}
-
-fn blog_index(data: &Data, site: &Site) -> Result<String, String> {
-    let title = format!("Blog \u{b7} {}", data.name);
-    let body = html! {
-        div class="prose" {
-            header class="doc-head" {
-                h1 { "Blog" }
-                p class="meta" { @if !data.base_url.is_empty() { a href="feed.xml" { "RSS" } } }
-            }
-        }
-        div class="items compact posts" {
-            @for p in &site.posts {
-                a class="card ghost" href=(format!("{}/", p.slug)) {
-                    @if let Some(d) = &p.date { time class="date" datetime=(d) { (pretty_date(d)) } }
-                    span class="text" {
-                        strong class="title" { (p.title) }
-                        @if let Some(d) = &p.description { span class="desc" { (d) } }
+                @if let Some(c) = c {
+                    p class="meta" {
+                        @if let Some(d) = &doc.date { time datetime=(d) { (pretty_date(d, &data.text.months)) } " \u{b7} " }
+                        (c.text.read_time.replace("{n}", &minutes.to_string()))
+                        (filter_links(data, c, doc, root))
                     }
                 }
             }
+            (PreEscaped(doc.html.replace("=\"img/", &format!("=\"{root}img/"))))
+            @if let Some(c) = c {
+                @if let Some(action) = &c.newsletter { (newsletter(action, c)) }
+                p class="back" { a href=(format!("{root}{}{}/", data.prefix, c.url)) { (c.text.all_items) } }
+            }
         }
     };
-    shell(data, site, "../", &data.content.blog_url, &title, Some(&format!("Posts by {}", data.name)), false, body)
+    let meta = Meta {
+        title: format!("{} \u{b7} {}", doc.title, data.name),
+        description: doc.description.clone(),
+        path,
+        kind: if c.is_some() { "article" } else { "" },
+        image: doc.image.clone(),
+        keywords: doc.keywords.clone(),
+        published: doc.date.clone(),
+        modified: doc.updated.clone().or(doc.date.clone()),
+        author: doc.author.clone(),
+        canonical: doc.canonical.clone(),
+        noindex: doc.noindex,
+        ..Default::default()
+    };
+    let current = c.map_or(doc.slug.as_str(), |c| c.url.as_str());
+    shell(data, site, root, current, &meta, false, body)
 }
 
-fn feed(data: &Data, site: &Site) -> String {
-    let base = data.base_url.trim_end_matches('/');
-    let blog = &data.content.blog_url;
-    let updated = site.posts.first().and_then(|p| p.date.as_deref()).and_then(|d| d.get(..10)).unwrap_or("1970-01-01");
+fn newsletter(action: &str, c: &Collection) -> Markup {
+    let item = Item { title: Some(c.text.subscribe.clone()), placeholder: Some(c.text.email_placeholder.clone()), ..Default::default() };
+    subscribe(&item, action, 0, false)
+}
+
+struct Group<'a> {
+    label: String,
+    slug: String,
+    docs: Vec<&'a Doc>,
+}
+
+fn groups<'a>(docs: &'a [Doc], field: &str) -> Vec<Group<'a>> {
+    let mut map: BTreeMap<String, Group> = BTreeMap::new();
+    for d in docs {
+        for v in d.values(field) {
+            let slug = slugify(v);
+            if slug.is_empty() { continue; }
+            let g = map.entry(slug.clone()).or_insert_with(|| Group { label: v.clone(), slug, docs: vec![] });
+            if !g.docs.iter().any(|x| std::ptr::eq(*x, d)) { g.docs.push(d); }
+        }
+    }
+    map.into_values().collect()
+}
+
+fn post_card(data: &Data, c: &Collection, d: &Doc, root: &str) -> Markup {
+    html! {
+        a class="card ghost" href=(format!("{root}{}{}/{}/", data.prefix, c.url, d.slug)) {
+            @if c.layout == "grid" { @if let Some(i) = &d.image { img class="thumb" src=(format!("{root}{}", asset(i))) alt="" loading="lazy"; } }
+            @if let Some(t) = &d.date { time class="date" datetime=(t) { (pretty_date(t, &data.text.months)) } }
+            span class="text" {
+                strong class="title" { (d.title) }
+                @if let Some(t) = &d.description { span class="desc" { (t) } }
+            }
+        }
+    }
+}
+
+type Files = Vec<(String, String)>;
+type Urls = Vec<(String, Option<String>)>;
+
+struct Listing<'a> {
+    c: &'a Collection,
+    docs: &'a [Doc],
+    dir: String,
+    heading: String,
+    subset: Vec<&'a Doc>,
+    active: Option<(&'a str, &'a str)>,
+}
+
+fn listing(data: &Data, site: &Site, l: &Listing, files: &mut Files, urls: &mut Urls) -> Result<(), String> {
+    let c = l.c;
+    let chunks: Vec<&[&Doc]> = if c.per_page == 0 || l.subset.is_empty() { vec![&l.subset[..]] } else { l.subset.chunks(c.per_page).collect() };
+    let pages = chunks.len();
+    let path_of = |n: usize| if n == 1 { l.dir.clone() } else { format!("{}/{}/{n}", l.dir, c.page_url) };
+    let all_groups: Vec<(&String, Vec<Group>)> = c.filters.iter().map(|f| (f, groups(l.docs, f))).collect();
+    for (i, chunk) in chunks.iter().enumerate() {
+        let n = i + 1;
+        let path = path_of(n);
+        let root = format!("{}{}", up(data), "../".repeat(path.split('/').count()));
+        let lr = format!("{root}{}", data.prefix);
+        let page_label = c.text.page_of.replace("{page}", &n.to_string()).replace("{pages}", &pages.to_string());
+        let link = |p: usize| format!("{lr}{}/", path_of(p));
+        let body = html! {
+            div class="prose" {
+                header class="doc-head" {
+                    h1 { (l.heading) }
+                    @if let Some(d) = c.description.as_ref().filter(|_| l.active.is_none()) { p { (d) } }
+                    p class="meta" {
+                        @if l.active.is_some() { a href=(format!("{lr}{}/", c.url)) { (c.text.all_items) } " " }
+                        @if c.feed && !data.base_url.is_empty() && l.active.is_none() { a href=(format!("{lr}{}/feed.xml", c.url)) { (c.text.feed) } }
+                    }
+                }
+            }
+            @if !c.search.is_empty() && l.active.is_none() {
+                div class="search" {
+                    input type="search" data-search=(format!("{lr}{}/search.json", c.url)) data-none=(c.text.no_results)
+                        placeholder=(c.text.search_placeholder) aria-label=(c.text.search_placeholder) autocomplete="off";
+                }
+            }
+            @for (field, gs) in &all_groups {
+                @if !gs.is_empty() {
+                    nav class="filters" aria-label=(field) {
+                        a class="tag" href=(format!("{lr}{}/", c.url)) aria-current=[l.active.is_none().then_some("page")] { (c.text.all_filter) }
+                        @for g in gs {
+                            a class="tag" href=(format!("{lr}{}/{field}/{}/", c.url, g.slug))
+                                aria-current=[(l.active == Some((field.as_str(), g.slug.as_str()))).then_some("page")] { (g.label) }
+                        }
+                    }
+                }
+            }
+            div class={"items " (if c.layout == "grid" { "grid" } else { "compact" }) " posts"} {
+                @for d in chunk.iter() { (post_card(data, c, d, &root)) }
+            }
+            @if pages > 1 {
+                nav class="pager" aria-label=(page_label) {
+                    @if n > 1 { a href=(link(n - 1)) rel="prev" { (c.text.newer) } } @else { span {} }
+                    span class="count" { (page_label) }
+                    @if n < pages { a href=(link(n + 1)) rel="next" { (c.text.older) } } @else { span {} }
+                }
+            }
+            @if let Some(action) = &c.newsletter { (newsletter(action, c)) }
+            @if !c.search.is_empty() && l.active.is_none() { script { (PreEscaped(SEARCH)) } }
+        };
+        let mut title = format!("{} \u{b7} {}", l.heading, data.name);
+        if l.active.is_some() { title = format!("{} \u{b7} {title}", c.name); }
+        if pages > 1 { title = format!("{title} \u{b7} {page_label}"); }
+        let meta = Meta {
+            title,
+            description: c.description.clone().filter(|_| l.active.is_none()),
+            path: format!("{}{path}/", data.prefix),
+            kind: "collection",
+            prev: (n > 1).then(|| format!("{}{}/", data.prefix, path_of(n - 1))),
+            next: (n < pages).then(|| format!("{}{}/", data.prefix, path_of(n + 1))),
+            ..Default::default()
+        };
+        files.push((format!("{}{path}/index.html", data.prefix), shell(data, site, &root, &c.url, &meta, false, body)?));
+        urls.push((format!("{}{path}/", data.prefix), None));
+    }
+    Ok(())
+}
+
+const THEME_EARLY: &str = "try{var t=localStorage.getItem('jake-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}";
+
+const SEARCH: &str = r#"document.querySelectorAll('[data-search]').forEach(i=>{const list=document.querySelector('.posts'),pager=document.querySelector('.pager'),orig=[...list.children];let idx;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+const card=e=>{const a=el('a','card ghost');a.href=e.u;if(e.i){const m=el('img','thumb');m.src=e.i;m.alt='';a.append(m)}if(e.d){a.append(el('time','date',e.d))}const t=el('span','text');t.append(el('strong','title',e.t));if(e.x)t.append(el('span','desc',e.x));a.append(t);return a};
+i.addEventListener('input',async()=>{const q=i.value.trim().toLowerCase();if(pager)pager.hidden=!!q;if(!q){list.replaceChildren(...orig);return}
+idx=idx||await fetch(i.dataset.search).then(r=>r.json());const w=q.split(/\s+/),hits=idx.filter(e=>w.every(k=>e.s.includes(k)));
+list.replaceChildren(...(hits.length?hits.map(card):[el('p','note',i.dataset.none)]))})});"#;
+
+fn search_index(data: &Data, c: &Collection, docs: &[Doc]) -> String {
+    let rows: Vec<String> = docs
+        .iter()
+        .map(|d| {
+            let text: String = c.search.iter().flat_map(|f| d.values(f)).map(|v| v.to_lowercase()).collect::<Vec<_>>().join(" ");
+            let pretty = d.date.as_deref().map(|t| pretty_date(t, &data.text.months)).unwrap_or_default();
+            let image = d.image.as_deref().filter(|_| c.layout == "grid").map(|i| js(&format!("{}../{}", up(data), asset(i)))).unwrap_or_else(|| "\"\"".into());
+            format!(
+                "{{\"t\":{},\"x\":{},\"d\":{},\"i\":{image},\"u\":{},\"s\":{}}}",
+                js(&d.title), js(d.description.as_deref().unwrap_or_default()), js(&pretty), js(&format!("../{}/{}/", c.url, d.slug)), js(&text)
+            )
+        })
+        .collect();
+    format!("[{}]", rows.join(","))
+}
+
+fn feed(data: &Data, c: &Collection, docs: &[Doc]) -> String {
+    let base = base(data);
+    let blog = &format!("{}{}", data.prefix, c.url);
+    let updated = docs.iter().filter_map(|p| p.updated.as_deref().or(p.date.as_deref())).filter_map(|d| d.get(..10)).max().unwrap_or("1970-01-01");
     let mut out = format!(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n<title>{}</title>\n<id>{base}/{blog}/</id>\n<link href=\"{base}/{blog}/feed.xml\" rel=\"self\"/>\n<link href=\"{base}/{blog}/\"/>\n<updated>{updated}T00:00:00Z</updated>\n<author><name>{}</name></author>\n",
-        xml(&data.name), xml(&data.name)
+        xml(&c.name), xml(&data.name)
     );
-    for p in &site.posts {
-        let date = p.date.as_deref().unwrap_or(updated).get(..10).unwrap_or(updated);
+    for p in docs {
+        let date = p.updated.as_deref().or(p.date.as_deref()).unwrap_or(updated).get(..10).unwrap_or(updated);
         out += &format!(
             "<entry><title>{}</title><id>{base}/{blog}/{}/</id><link href=\"{base}/{blog}/{}/\"/><updated>{date}T00:00:00Z</updated><summary>{}</summary><content type=\"html\">{}</content></entry>\n",
             xml(&p.title), p.slug, p.slug, xml(p.description.as_deref().unwrap_or_default()), xml(&p.html)
@@ -441,30 +727,53 @@ fn feed(data: &Data, site: &Site) -> String {
     out + "</feed>\n"
 }
 
-fn sitemap(data: &Data, site: &Site) -> String {
-    let base = data.base_url.trim_end_matches('/');
-    let blog = &data.content.blog_url;
-    let mut urls = vec![format!("{base}/")];
-    urls.extend(site.pages.iter().map(|p| format!("{base}/{}/", p.slug)));
-    if !site.posts.is_empty() { urls.push(format!("{base}/{blog}/")); }
-    urls.extend(site.posts.iter().map(|p| format!("{base}/{blog}/{}/", p.slug)));
-    let items: String = urls.iter().map(|u| format!("<url><loc>{}</loc></url>\n", xml(u))).collect();
+fn sitemap(data: &Data, urls: &Urls) -> String {
+    let items: String = urls
+        .iter()
+        .map(|(u, m)| {
+            let lastmod = m.as_deref().and_then(|d| d.get(..10)).map(|d| format!("<lastmod>{d}</lastmod>")).unwrap_or_default();
+            format!("<url><loc>{}</loc>{lastmod}</url>\n", xml(&format!("{}/{u}", base(data))))
+        })
+        .collect();
     format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n{items}</urlset>\n")
 }
 
-pub fn build(data: &Data, site: &Site) -> Result<Vec<(String, String)>, String> {
-    let mut files = vec![("index.html".to_string(), home(data, site)?)];
+fn build_lang(data: &Data, site: &Site, files: &mut Files, urls: &mut Urls) -> Result<(), String> {
+    let pre = &data.prefix;
+    files.push((format!("{pre}index.html"), home(data, site)?));
+    urls.push((pre.clone(), None));
+    let up = up(data);
     for p in &site.pages {
-        files.push((format!("{}/index.html", p.slug), doc_page(data, site, p, "../", &p.slug)?));
+        files.push((format!("{pre}{}/index.html", p.slug), doc_page(data, site, p, None, &format!("{up}../"))?));
+        if !p.noindex { urls.push((format!("{pre}{}/", p.slug), p.updated.clone().or(p.date.clone()))); }
     }
-    if !site.posts.is_empty() {
-        let blog = &data.content.blog_url;
-        files.push((format!("{blog}/index.html"), blog_index(data, site)?));
-        for p in &site.posts {
-            files.push((format!("{blog}/{}/index.html", p.slug), doc_page(data, site, p, "../../", blog)?));
+    for (c, docs) in data.collections.iter().zip(&site.collections) {
+        if docs.is_empty() { continue; }
+        let all = Listing { c, docs, dir: c.url.clone(), heading: c.name.clone(), subset: docs.iter().collect(), active: None };
+        listing(data, site, &all, files, urls)?;
+        for field in &c.filters {
+            for g in groups(docs, field) {
+                let l = Listing { c, docs, dir: format!("{}/{field}/{}", c.url, g.slug), heading: g.label.clone(), subset: g.docs.clone(), active: Some((field, &g.slug)) };
+                listing(data, site, &l, files, urls)?;
+            }
         }
-        if !data.base_url.is_empty() { files.push((format!("{blog}/feed.xml"), feed(data, site))); }
+        for d in docs {
+            files.push((format!("{pre}{}/{}/index.html", c.url, d.slug), doc_page(data, site, d, Some(c), &format!("{up}../../"))?));
+            if !d.noindex { urls.push((format!("{pre}{}/{}/", c.url, d.slug), d.updated.clone().or(d.date.clone()))); }
+        }
+        if !c.search.is_empty() { files.push((format!("{pre}{}/search.json", c.url), search_index(data, c, docs))); }
+        if c.feed && !data.base_url.is_empty() { files.push((format!("{pre}{}/feed.xml", c.url), feed(data, c, docs))); }
     }
-    if !data.base_url.is_empty() { files.push(("sitemap.xml".into(), sitemap(data, site))); }
+    Ok(())
+}
+
+pub fn build(sites: &[(Data, Site)]) -> Result<Vec<(String, String)>, String> {
+    let (mut files, mut urls) = (vec![], vec![]);
+    for (data, site) in sites { build_lang(data, site, &mut files, &mut urls)?; }
+    let data = &sites[0].0;
+    if !data.base_url.is_empty() {
+        files.push(("sitemap.xml".into(), sitemap(data, &urls)));
+        files.push(("robots.txt".into(), format!("User-agent: *\nAllow: /\n\nSitemap: {}/sitemap.xml\n", base(data))));
+    }
     Ok(files)
 }

@@ -1,35 +1,65 @@
 use pulldown_cmark::{html, Options, Parser};
+use crate::config::Collection;
 use serde::Deserialize;
-use std::{fs, path::Path};
+use std::cmp::Ordering;
+use std::{collections::BTreeMap, fs, path::Path};
 
 pub struct Doc {
     pub slug: String,
     pub title: String,
     pub description: Option<String>,
     pub date: Option<String>,
+    pub updated: Option<String>,
+    pub image: Option<String>,
+    pub keywords: Option<String>,
+    pub author: Option<String>,
+    pub canonical: Option<String>,
+    pub noindex: bool,
     pub nav: bool,
     pub order: i64,
-    pub tags: Vec<String>,
+    pub fields: BTreeMap<String, Vec<String>>,
     pub html: String,
     pub words: usize,
+}
+
+impl Doc {
+    pub fn values(&self, key: &str) -> &[String] {
+        self.fields.get(key).map_or(&[], |v| v.as_slice())
+    }
 }
 
 #[derive(Default)]
 pub struct Site {
     pub pages: Vec<Doc>,
-    pub posts: Vec<Doc>,
+    pub collections: Vec<Vec<Doc>>,
 }
 
 #[derive(Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 struct Front {
     title: Option<String>,
     description: Option<String>,
     date: Option<toml::Value>,
+    updated: Option<toml::Value>,
+    image: Option<String>,
+    keywords: Option<toml::Value>,
+    author: Option<String>,
+    canonical: Option<String>,
+    noindex: bool,
     draft: bool,
     nav: Option<bool>,
     order: i64,
-    tags: Vec<String>,
+    #[serde(flatten)]
+    extra: BTreeMap<String, toml::Value>,
+}
+
+fn strings(v: &toml::Value) -> Vec<String> {
+    match v {
+        toml::Value::Array(a) => a.iter().flat_map(strings).collect(),
+        toml::Value::String(s) => vec![s.clone()],
+        toml::Value::Datetime(d) => vec![d.to_string()],
+        other => vec![other.to_string()],
+    }
 }
 
 fn split(text: &str) -> Result<(Front, &str), String> {
@@ -74,7 +104,13 @@ fn real_date(d: &str) -> bool {
     (1..=12).contains(&m) && (1..=max).contains(&day)
 }
 
-fn read_docs(dir: &Path, is_post: bool) -> Result<Vec<Doc>, String> {
+fn real_date_field(name: &str, key: &str, v: Option<&toml::Value>) -> Result<Option<String>, String> {
+    let Some(d) = v.map(strings).and_then(|v| v.into_iter().next()) else { return Ok(None) };
+    if date_shaped(&d) && !real_date(&d[..10]) { return Err(format!("{name}: {key} '{d}' is not a real date")); }
+    Ok(Some(d))
+}
+
+fn read_docs(dir: &Path, dated: bool) -> Result<Vec<Doc>, String> {
     let Ok(entries) = fs::read_dir(dir) else { return Ok(vec![]) };
     let mut paths: Vec<_> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "md")).collect();
     paths.sort();
@@ -82,34 +118,44 @@ fn read_docs(dir: &Path, is_post: bool) -> Result<Vec<Doc>, String> {
     for path in paths {
         let name = path.display().to_string();
         let stem = path.file_stem().unwrap_or_default().to_string_lossy().to_string();
-        if is_post && date_shaped(&stem) && !real_date(&stem[..10]) {
+        if dated && date_shaped(&stem) && !real_date(&stem[..10]) {
             return Err(format!("{name}: '{}' in the file name is not a real date", &stem[..10]));
         }
-        let named = if is_post { dated_name(&stem) } else { None };
+        let named = if dated { dated_name(&stem) } else { None };
         let slug = named.map_or(stem.clone(), |(_, s)| s.to_string());
         let text = fs::read_to_string(&path).map_err(|e| format!("{name}: {e}"))?.replace("\r\n", "\n");
         let (front, body) = split(&text).map_err(|e| format!("{name}: {e}"))?;
         if front.draft { continue; }
-        let date = front.date.map(|v| match v {
-            toml::Value::String(s) => s,
-            toml::Value::Datetime(d) => d.to_string(),
-            other => other.to_string(),
-        });
-        let date = date.or(named.map(|(d, _)| d.to_string()));
-        if let Some(d) = date.as_deref().filter(|d| date_shaped(d) && !real_date(&d[..10])) {
-            return Err(format!("{name}: '{d}' is not a real date"));
-        }
-        if is_post && date.is_none() {
-            return Err(format!("{name}: a blog post needs a date: name the file YYYY-MM-DD-slug.md or set date = 2026-01-31"));
-        }
+        if front.title.is_none() { eprintln!("jake: warning: {name} has no title"); }
+        if front.description.is_none() { eprintln!("jake: warning: {name} has no description (search engines show it)"); }
+        let date = real_date_field(&name, "date", front.date.as_ref())?.or(named.map(|(d, _)| d.to_string()));
+        let updated = real_date_field(&name, "updated", front.updated.as_ref())?;
+        let title = front.title.unwrap_or_else(|| slug.clone());
+        let keywords = front.keywords.as_ref().map(|k| strings(k).join(", "));
+        let mut fields: BTreeMap<String, Vec<String>> = front.extra.iter().map(|(k, v)| (k.clone(), strings(v))).collect();
+        let mut set = |k: &str, v: Option<&String>| { if let Some(v) = v { fields.insert(k.into(), vec![v.clone()]); } };
+        set("title", Some(&title));
+        set("description", front.description.as_ref());
+        set("date", date.as_ref());
+        set("updated", updated.as_ref());
+        set("author", front.author.as_ref());
+        set("image", front.image.as_ref());
+        set("keywords", keywords.as_ref());
+        fields.insert("order".into(), vec![front.order.to_string()]);
         docs.push(Doc {
-            title: front.title.unwrap_or_else(|| slug.clone()),
+            title,
             slug,
             description: front.description,
             date,
+            updated,
+            image: front.image,
+            keywords,
+            author: front.author,
+            canonical: front.canonical,
+            noindex: front.noindex,
             nav: front.nav.unwrap_or(true),
             order: front.order,
-            tags: front.tags,
+            fields,
             words: body.split_whitespace().count(),
             html: markdown(body),
         });
@@ -125,18 +171,45 @@ fn no_duplicates(docs: &[Doc], dir: &str) -> Result<(), String> {
     }
 }
 
-pub fn load(pages_dir: &Path, blog_dir: &Path, blog_url: &str) -> Result<Site, String> {
-    if pages_dir == blog_dir {
-        return Err("content.pages and content.blog must be different folders".into());
-    }
+fn sort_docs(docs: &mut [Doc], sort: &str) {
+    let (desc, key) = sort.strip_prefix('-').map_or((false, sort), |k| (true, k));
+    docs.sort_by(|a, b| match (a.values(key).first(), b.values(key).first()) {
+        (None, None) => Ordering::Equal,
+        (None, _) => Ordering::Greater,
+        (_, None) => Ordering::Less,
+        (Some(x), Some(y)) => {
+            let o = match (x.parse::<f64>(), y.parse::<f64>()) {
+                (Ok(p), Ok(q)) => p.partial_cmp(&q).unwrap_or(Ordering::Equal),
+                _ => x.to_lowercase().cmp(&y.to_lowercase()),
+            };
+            if desc { o.reverse() } else { o }
+        }
+    });
+}
+
+pub fn load(pages_dir: &Path, collections: &[Collection]) -> Result<Site, String> {
     let mut pages = read_docs(pages_dir, false)?;
     pages.sort_by(|a, b| (a.order, &a.title).cmp(&(b.order, &b.title)));
-    let mut posts = read_docs(blog_dir, true)?;
-    posts.sort_by(|a, b| b.date.cmp(&a.date));
     no_duplicates(&pages, &pages_dir.display().to_string())?;
-    no_duplicates(&posts, &blog_dir.display().to_string())?;
-    if let Some(p) = pages.iter().find(|p| p.slug.eq_ignore_ascii_case(blog_url) || p.slug == "img") {
+    let mut site = Site { pages, collections: vec![] };
+    let mut folders = vec![pages_dir.to_path_buf()];
+    for c in collections {
+        let dir = Path::new(&c.folder);
+        if folders.iter().any(|f| f == dir) {
+            return Err(format!("the folder {} is used twice (pages and each collection need their own)", c.folder));
+        }
+        folders.push(dir.to_path_buf());
+        let mut docs = read_docs(dir, true)?;
+        sort_docs(&mut docs, &c.sort);
+        no_duplicates(&docs, &c.folder)?;
+        let taken = c.filters.iter().chain([&c.page_url]);
+        if let Some(d) = docs.iter().find(|d| taken.clone().any(|t| t.eq_ignore_ascii_case(&d.slug))) {
+            return Err(format!("{}/{}.md: '{}' is a reserved name in this collection", c.folder, d.slug, d.slug));
+        }
+        site.collections.push(docs);
+    }
+    if let Some(p) = site.pages.iter().find(|p| p.slug == "img" || collections.iter().any(|c| c.url.eq_ignore_ascii_case(&p.slug))) {
         return Err(format!("{}/{}.md: '{}' is a reserved name", pages_dir.display(), p.slug, p.slug));
     }
-    Ok(Site { pages, posts })
+    Ok(site)
 }

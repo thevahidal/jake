@@ -12,8 +12,11 @@ primary_color = "#d81b60"
 
 [content]
 pages = "content"
-blog = "content/blog"
-blog_url = "blog"
+
+[[collections]]
+name = "Blog"
+folder = "content/blog"
+url = "blog"
 
 [[socials]]
 title = "Instagram"

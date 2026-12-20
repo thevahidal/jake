@@ -142,3 +142,14 @@ footer { text-align: center; margin: 0; padding: 1.1rem 1.5rem; font-family: var
   .site-nav { padding: 0 .25rem; }
   .items.compact .card.has-links { padding: 1rem 1.25rem; }
 }
+
+.share.theme-toggle { right: 3.25rem; }
+.share.theme-toggle.first { right: 0; }
+.langs a { display: flex; align-items: center; padding: 0 .6rem; }
+.page > .filters, .page > .search, .page > .pager { padding: 0 1.25rem; margin: 0; }
+.filters { padding-block: .9rem !important; }
+.search input { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.search { padding: 0 !important; }
+.pager { padding-block: .9rem !important; }
+.tag { border-radius: 0; }
+.footer-links { justify-content: center; }

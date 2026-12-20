@@ -59,7 +59,7 @@ url = "https://example.com"
 badge = "New"
 ```
 
-### Pages and blog
+### Pages and collections
 
 Put Markdown files in a `content/` folder next to `data.toml`:
 
@@ -68,32 +68,108 @@ content/about.md                     -> /about/
 content/blog/2026-12-19-my-post.md   -> /blog/my-post/
 ```
 
-Posts named `YYYY-MM-DD-slug.md` take their date and URL from the filename. A `date` in the front matter is optional and wins if you set both.
-Change where things live in `data.toml` (these are the defaults):
+Files in a collection folder named `YYYY-MM-DD-slug.md` take their date and URL from the filename; a `date` in the front matter wins.
+
+A **collection** is a folder of Markdown files shown as a listing page (blog, notes, talks...). With no `[[collections]]` you get one blog at `/blog/`. Every option and every visible word is configurable; these are the defaults:
 
 ```toml
 [content]
-pages = "content"        # folder of pages
-blog = "content/blog"    # folder of posts
-blog_url = "blog"        # posts appear at /<blog_url>/<slug>/ (letters, digits, - and _)
+pages = "content"
+
+[[collections]]
+name = "Blog"                  # nav label and page title
+folder = "content/blog"
+url = "blog"                   # /blog/ and /blog/<slug>/
+description = "..."            # intro and meta description of the listing
+sort = "-date"                 # any front-matter field; "-" sorts descending
+per_page = 0                   # 0 = everything on one page, else /blog/page/2/
+filters = ["tags"]             # front-matter fields to filter by: /blog/tags/<value>/
+search = []                    # fields the search box looks at; empty = no search
+page_url = "page"
+layout = "list"                # or "grid" (cards with the post's image)
+feed = true                    # Atom feed at /blog/feed.xml (needs base_url)
+newsletter = "https://..."     # shows an email form under the list and each post
+
+[collections.text]             # change any of these, e.g. to translate
+all_items = "\u2190 All posts"
+all_filter = "All"
+search_placeholder = "Search"
+no_results = "Nothing found"
+read_time = "{n} min read"
+feed = "RSS"
+newer = "\u2190 Newer"
+older = "Older \u2192"
+page_of = "Page {page} of {pages}"
+subscribe = "Subscribe"
+email_placeholder = "you@example.com"
 ```
+
+Use several `[[collections]]` blocks, each with its own `folder` and `url`. Any front-matter field you invent can be used to sort, filter or search.
 
 Each file starts with optional TOML front matter between `+++` lines:
 
 ```markdown
 +++
-title = "About"
-description = "Shown in search results and link previews"
-order = 1          # position in the nav (pages only)
-nav = true         # set false to hide a page from the nav
+title = "My post"                   # <title>, og:title, headline
+description = "One sentence for search results and link previews"
+date = 2026-12-19                   # published
+updated = 2027-01-05                # modified (sitemap, feed, structured data)
+image = "cover.png"                 # og:image, from dist/img/ or a full URL
+keywords = ["rust", "tools"]
+author = "Your Name"
+canonical = "https://elsewhere.com/original"
+noindex = true                      # robots noindex, left out of the sitemap
+tags = ["jake"]                     # any other field works as a filter
+draft = true                        # keep it unpublished
+order = 1                           # nav position (pages only)
+nav = false                         # hide a page from the nav
 +++
 
 Your Markdown here.
 ```
 
-Posts need a date, from the filename or `date = 2026-12-19`, and can have `tags` and `draft = true` to keep one unpublished.
-A nav bar appears once you have a page or a post. With a `base_url` set you also get an Atom feed at `<blog_url>/feed.xml` and `sitemap.xml`.
+SEO is built in. Every page gets a canonical URL (with `base_url`), Open Graph and Twitter tags, a JSON-LD block (WebSite, WebPage, BlogPosting, CollectionPage), `rel=prev/next` on paginated lists, and `hreflang` for languages. Jake also writes `sitemap.xml` (with `lastmod`) and `robots.txt`, and warns about files with no title or description.
 Images go in `dist/img/`; reference them in Markdown as `![alt](img/x.png)` and Jake fixes the path for each page.
+
+### Theme, footer and languages
+
+```toml
+theme = "system"        # system (same as auto), light or dark
+theme_toggle = true     # a button that cycles system, light and dark and remembers the choice
+footer_text = "Built by me."
+footer = true           # the "Made with Jake" line
+[[footer_links]]
+title = "Privacy"
+url = "/privacy/"
+
+lang = "en"
+dir = "auto"            # ltr or rtl; auto picks rtl for ar, fa, he, ur...
+label = "English"       # shown in the language switcher
+
+[text]                  # every word Jake adds, e.g. to translate
+home = "Home"
+made_with = "Made with"
+months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+```
+
+Add a language with a `[languages.<code>]` table. It can override any setting above and is built under `/<code>/`; the default language stays at `/`. Give each language its own content folder:
+
+```toml
+[languages.fa]
+label = "\u0641\u0627\u0631\u0633\u06cc"
+description = "..."
+[languages.fa.content]
+pages = "content/fa"
+[languages.fa.text]
+home = "\u062e\u0627\u0646\u0647"
+[[languages.fa.collections]]      # replaces the list above for this language
+name = "..."
+folder = "content/fa/blog"
+url = "blog"
+```
+
+For an email link use a social: `icon = "gmail"`, `url = "mailto:you@example.com"`.
+RTL languages flip the layout automatically, but themes are only lightly tested in RTL.
 
 ### Multiple links per project
 
@@ -158,7 +234,7 @@ radius = "4px"
 - `name`, `description`, `keywords`, `image`, `base_url`, `lang`: page content and meta tags
 - `template`: built-in name or path to a `.css` file
 - `page_layout`: `single` (default) or `split`
-- `theme`: `auto` (follow the OS, default), `light` or `dark`
+- `theme`: `auto` or `system` (follow the OS, default), `light` or `dark`; `theme_toggle = true` adds a switcher
 - `primary_color`: accent color, e.g. `"#00897b"`
 - `text_align`: `left`, `center` or `right` (default depends on the template)
 - `share`: `true` adds a share button (native share sheet, or copies the link)
