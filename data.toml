@@ -2,23 +2,46 @@ name = "Jake Gyllenhaal"
 description = "Accomplished actor, captivating with versatility and charisma."
 keywords = "Jake Gyllenhaal, actor, filmography, awards, versatile performances, Hollywood"
 image = "jake.webp"
-theme = "dark"
-primary_color = "#d81b60"
-text_align = "center"
-gtag_id = "G-XLJ81DCZFV"
 base_url = "https://thevahidal.github.io/jake"
+gtag_id = "G-XLJ81DCZFV"
+
+# catppuccin | tokyo-night | rose-pine | dracula | nord | gruvbox | github | solarized | vercel | grid | path/to/custom.css
+template = "catppuccin"
+theme = "auto"
+primary_color = "#d81b60"
+
+[content]
+pages = "content"
+blog = "content/blog"
+blog_url = "blog"
+
+[[socials]]
+title = "Instagram"
+icon = "instagram"
+url = "https://www.instagram.com/jakegyllenhaal"
+[[socials]]
+title = "IMDb"
+icon = "imdb"
+url = "https://www.imdb.com/name/nm0350453/"
+[[socials]]
+title = "Wikipedia"
+icon = "wikipedia"
+url = "https://en.wikipedia.org/wiki/Jake_Gyllenhaal"
+[[socials]]
+title = "Rotten Tomatoes"
+icon = "rottentomatoes"
+url = "https://www.rottentomatoes.com/celebrity/jake_gyllenhaal"
 
 [[sections]]
 title = "Movies"
 description = "Here are some of my movies"
-direction = "column"
-item_style = "outline"
 [[sections.items]]
 embed_url = "https://www.youtube.com/embed/x0gUY9ddjQY"
 [[sections.items]]
 title = "Nightcrawler"
 description = "A mesmerizing thriller delving into the dark world of crime journalism"
 url = "https://www.imdb.com/title/tt2872718/"
+badge = "Top pick"
 [[sections.items]]
 title = "Brokeback Mountain"
 description = "A groundbreaking romantic drama challenging societal expectations"
@@ -27,27 +50,3 @@ url = "https://www.imdb.com/title/tt0388795/"
 title = "Prisoners"
 description = "A gripping thriller entangling a detective in a web of secrets during a kidnapping investigation"
 url = "https://www.imdb.com/title/tt1392214/"
-
-
-[[sections]]
-title = "Links"
-description = "Look for me on these websites"
-direction = "row"
-item_style = "filled"
-icon_size = "30px"
-[[sections.items]]
-icon = "https://cdn.simpleicons.org/instagram/ffffff"
-title = "Instagram"
-url = "https://www.instagram.com/jakegyllenhaal"
-[[sections.items]]
-icon = "https://cdn.simpleicons.org/imdb/ffffff"
-title = "IMDb"
-url = "https://www.imdb.com/name/nm0350453/"
-[[sections.items]]
-icon = "https://cdn.simpleicons.org/wikipedia/ffffff"
-title = "Wikipedia"
-url = "https://en.wikipedia.org/wiki/Jake_Gyllenhaal"
-[[sections.items]]
-title = "Rotten Tomatoes"
-icon = "https://cdn.simpleicons.org/rottentomatoes/ffffff"
-url = "https://www.rottentomatoes.com/celebrity/jake_gyllenhaal"

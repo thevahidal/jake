@@ -1,0 +1,11 @@
+[package]
+name = "jake"
+version = "0.1.0"
+edition = "2021"
+description = "Effortlessly create and deploy your own one-link website on GitHub."
+
+[dependencies]
+maud = "0.27"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"

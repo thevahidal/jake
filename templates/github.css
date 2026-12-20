@@ -1,0 +1,12 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0d1117);
+  --fg: light-dark(#1f2328, #e6edf3);
+  --muted: light-dark(#59636e, #8d96a0);
+  --accent: light-dark(#0969da, #2f81f7);
+  --accent-fg: #ffffff;
+  --card: light-dark(#f6f8fa, #151b23);
+  --card-hover: light-dark(#eaeef2, #212830);
+  --card-border: light-dark(#d1d9e0, #30363d);
+  --radius: 6px;
+}

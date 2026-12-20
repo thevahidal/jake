@@ -34,46 +34,167 @@ After creating the repository, you need to enable GitHub Pages. Follow these ste
 
 ### 3. Add your data
 
-To customize your website, follow these steps:
+Open `data.toml` and edit it. Pick a look with `template`, then add your links.
 
-1. Open your repository in your preferred text editor.
-2. Locate the `data.toml` file and update it with your information.
+```toml
+name = "Your Name"
+description = "A short bio"
+image = "me.jpeg"            # file inside dist/img/, or a full URL
+base_url = "https://<yourusername>.github.io"
+template = "catppuccin"      # see below
+primary_color = "#8b5cf6"
+
+[[socials]]
+title = "GitHub"
+icon = "github"              # any name from https://simpleicons.org, or an image URL
+url = "https://github.com/you"
+
+[[sections]]
+title = "Projects"
+layout = "grid"              # list (default) | grid | row | compact
+[[sections.items]]
+title = "My project"
+description = "What it does"
+url = "https://example.com"
+badge = "New"
+```
+
+### Pages and blog
+
+Put Markdown files in a `content/` folder next to `data.toml`:
+
+```
+content/about.md                     -> /about/
+content/blog/2026-12-19-my-post.md   -> /blog/my-post/
+```
+
+Posts named `YYYY-MM-DD-slug.md` take their date and URL from the filename. A `date` in the front matter is optional and wins if you set both.
+Change where things live in `data.toml` (these are the defaults):
+
+```toml
+[content]
+pages = "content"        # folder of pages
+blog = "content/blog"    # folder of posts
+blog_url = "blog"        # posts appear at /<blog_url>/<slug>/ (letters, digits, - and _)
+```
+
+Each file starts with optional TOML front matter between `+++` lines:
+
+```markdown
++++
+title = "About"
+description = "Shown in search results and link previews"
+order = 1          # position in the nav (pages only)
+nav = true         # set false to hide a page from the nav
++++
+
+Your Markdown here.
+```
+
+Posts need a date, from the filename or `date = 2026-12-19`, and can have `tags` and `draft = true` to keep one unpublished.
+A nav bar appears once you have a page or a post. With a `base_url` set you also get an Atom feed at `<blog_url>/feed.xml` and `sitemap.xml`.
+Images go in `dist/img/`; reference them in Markdown as `![alt](img/x.png)` and Jake fixes the path for each page.
+
+### Multiple links per project
+
+Give an item extra buttons with `[[sections.items.links]]`. The title keeps linking to `url`:
+
+```toml
+[[sections.items]]
+title = "saltty"
+url = "https://example.com/saltty"      # the title links here
+[[sections.items.links]]
+title = "GitHub"
+icon = "github"
+url = "https://github.com/you/saltty"
+```
+
+### Local preview
+
+`jake serve` builds, serves `dist/` on http://localhost:8000, rebuilds when `data.toml`, `content/` or a custom template change, and reloads the browser. Use `--port` to change the port.
+
+### Layout
+
+- `page_layout = "split"`: on wide screens the profile sits in a sticky column beside your links, and it collapses to one column on phones. The default is `single`.
+- `featured = true` on a link pulls it into a highlight row above the rest of its section. Give it an `image` for a banner or an `icon` for a large logo.
+- `layout = "compact"` makes the rest of the section a clean list.
 
 <details>
-<summary>Click to <b>Learn</b> all the available settings here</summary>
+<summary>All settings</summary>
 
-#### General Information
+#### Templates
 
-- `name`: Your name (e.g., "Vahid Al")
-- `description`: A brief bio about yourself (e.g., "Software Developer and passionate about creating things")
-- `keywords`: Keywords for the keywords meta tag (e.g., "python, javascript, go")
-- `image`: The file address of your avatar. Place your avatar inside the `dist/img/` folder (e.g., "me.jpeg" - Note that the `/dist/img/` address is not included)
-- `theme`: Choose your website theme: "dark" or "light" (e.g., "dark")
-- `primary_color`: Specify your website's primary color using a hexadecimal color code (e.g., "#00897b")
-- `text_align`: Specify the text alignment for your website: "right", "left" or "center" (e.g., "center")
-- `gtag_id`: Your Google Analytics tracking ID (e.g., "G-33WB8LVHR6")
-- `base_url`: The base URL for your website, mentioned in **1. Create a Repository** step (e.g., <https://thevahidal.github.io/jake>)
+Each built-in follows an established theme. Run `jake templates` to list them:
 
-#### Sections
+| Template | Based on |
+|---|---|
+| `catppuccin` (default) | Catppuccin Latte / Mocha |
+| `tokyo-night` | Tokyo Night Day / Night |
+| `rose-pine` | Rosé Pine Dawn / Main |
+| `dracula` | Dracula (dark only) |
+| `nord` | Nord |
+| `gruvbox` | Gruvbox light / dark |
+| `github` | GitHub light / dark |
+| `solarized` | Solarized light / dark |
+| `vercel` | Vercel Geist, black and white |
+| `grid` | flat boxed layout with connected hairlines |
 
-You can add multiple sections based on your requirements.
-For example, you may want a section for your projects, another for your social media links, and another for your merchandise products.
+All but `dracula` follow the visitor's light or dark setting; `theme = "light"` or `"dark"` forces one.
+Preview one without editing anything: `cargo run --release -- --template nord`.
 
-Each section is defined using `[[sections]]` and has the following components:
+**Tweak a theme** with the `[colors]` table. Keys: `bg`, `fg`, `muted`, `accent`, `accent-fg`, `card`, `card-hover`, `card-border`, `radius`, and `line` (grid only).
 
-- `title`: The title of the section (e.g., "Projects")
-- `description`: A brief description of the section (e.g., "Here are some of my projects")
-- `direction`: The direction of the section: "row" or "column" (e.g., "row")
-- `item_style`: The style of the items in the section: "outline" or "filled" (e.g., "outline")
-- `items`: The items associated with the section.
+```toml
+template = "nord"
+[colors]
+accent = "#bf616a"
+radius = "4px"
+```
 
-#### Items
+**Make your own theme:** run `jake new-theme mytheme`. It writes `mytheme.css`, a short file of color variables. Edit the colors and set `template = "mytheme.css"`. Use `light-dark(light, dark)` for both modes, or `color-scheme: dark` for a dark-only theme. Structure comes from [`templates/base.css`](templates/base.css), so a theme never repeats it.
 
-Each item is defined using `[[sections.items]]` and has the following components:
+#### General
 
-- `title`: The title of the item (e.g., "Soul")
-- `description`: A brief description of the item (e.g., "An SQLite REST and Real-time server")
-- `url`: The URL associated with the item (e.g., "<https://github.com/thevahidal/soul>")
+- `name`, `description`, `keywords`, `image`, `base_url`, `lang`: page content and meta tags
+- `template`: built-in name or path to a `.css` file
+- `page_layout`: `single` (default) or `split`
+- `theme`: `auto` (follow the OS, default), `light` or `dark`
+- `primary_color`: accent color, e.g. `"#00897b"`
+- `text_align`: `left`, `center` or `right` (default depends on the template)
+- `share`: `true` adds a share button (native share sheet, or copies the link)
+- `font`: `sans`, `serif`, `mono`, `rounded`, or any CSS font-family; `font_url` loads a web font stylesheet
+- `radius`, `width`: corner radius and page width, e.g. `"12px"`, `"40rem"`
+- `background`: any CSS background, e.g. `"linear-gradient(#111, #333)"`
+- `animations`, `footer`: `true` (default) or `false`
+- `custom_css`, `custom_css_file`: extra CSS appended last
+- `gtag_id`: Google Analytics id
+
+#### Socials
+
+`[[socials]]` is a row of icon buttons under your bio. Each has `title`, `url` and `icon`.
+
+#### Sections and items
+
+A section (`[[sections]]`) has `title`, `description`, `layout` (`list`, `grid`, `row` or `compact`), `item_style` (`outline`, `filled` or `ghost`), `icon_size`, and `collapsible` / `collapsed` for an accordion.
+
+An item (`[[sections.items]]`) is one of:
+
+- link: `url` with `title`, `description`, and optionally `icon`, `image` (thumbnail), `badge`
+- embed: `embed_url` (YouTube, Spotify, ...), and optionally `embed_height`
+- text: `text`
+- divider: `divider = true`, with an optional `title` label
+- email form: `form` (the action URL of your newsletter service, e.g. Buttondown), with `title` as the button label and `placeholder`
+
+Any item can also have:
+
+- `featured = true`: large card with the image on top
+- `animate`: `pulse`, `shake`, `bounce` or `glow`
+- `show_from`, `show_until`: dates like `"2026-01-01"`, evaluated in the visitor's browser, so a link can appear or expire without a rebuild
+- `warning`: asks the visitor to confirm before opening the link (sensitive content)
+
+Limits: `show_from`/`show_until` and `warning` run in the visitor's browser. With JavaScript off, scheduled items stay visible, and a middle-click skips the warning, so don't use them for anything secret. `animations = false` also turns off per-item `animate`.
+
+If `gtag_id` is set, link clicks are sent to Google Analytics as events.
 
 </details>
 
@@ -170,8 +291,7 @@ If you'd like to test or customize this project locally without triggering GitHu
 
 Ensure the following are installed:
 
-- [Python 3.11+](https://www.python.org/)
-- [Poetry](https://python-poetry.org/) (You can install Poetry via [pipx](https://pypa.github.io/pipx/): `pipx install poetry`)
+- [Rust](https://rustup.rs/) (stable)
 
 #### Steps for Local Development
 
@@ -182,22 +302,16 @@ git clone https://github.com/your-username/jake.git
 cd jake
 ```
 
-2. Install dependencies using `Poetry`:
+2. Run the generator. This will generate the HTML files and output them to the `dist/` directory.
 
 ```bash
-poetry install --no-root
+cargo run --release
 ```
 
-3. Run the generator script: This will generate the HTML files and output them to the `dist/` directory.
+3. Preview your changes: Open the generated HTML files in your browser or use a local server to serve the dist folder:
 
 ```bash
-poetry run python script.py
-```
-
-4. Preview your changes: Open the generated HTML files in your browser or use a local server to serve the dist folder:
-
-```bash
-python -m http.server --directory dist 8000
+python3 -m http.server --directory dist 8000
 ```
 
 Then, open [http://localhost:8000](http://localhost:8000) in your browser.

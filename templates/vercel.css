@@ -1,0 +1,13 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #000000);
+  --fg: light-dark(#171717, #ededed);
+  --muted: light-dark(#666666, #a1a1a1);
+  --accent: light-dark(#171717, #ededed);
+  --accent-fg: light-dark(#ffffff, #000000);
+  --card: light-dark(#fafafa, #0a0a0a);
+  --card-hover: light-dark(#f2f2f2, #1a1a1a);
+  --card-border: light-dark(#ebebeb, #2e2e2e);
+  --radius: 8px;
+}
+h1 { letter-spacing: -.045em; }
