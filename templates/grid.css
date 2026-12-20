@@ -109,7 +109,10 @@ main .items.row > *, main .items.grid > *, main .featured-grid > * { border-top:
   .hero { --av: 8rem; }
   .items.compact .card.has-links .links { margin: .75rem -1.25rem -1rem; border-left: 0; border-top: 1px solid var(--line); align-self: auto; }
   .items.compact .card.has-links .links { flex: 0 0 calc(100% + 2.5rem); }
-  .items.compact .card.has-links .links .chip { height: 3rem; }
+  .items.compact .card.has-links .links .chip { height: 3rem; border-right: 1px solid var(--line); }
+  .items.compact > .card + .card { border-top: 4px solid var(--line); }
+  .featured-grid { border-bottom-width: 4px; }
+  main .featured-grid > * + * { box-shadow: inset 1px 4px 0 var(--line); }
 }
 
 .embed, .subscribe input, .subscribe button { border-radius: 0; }
