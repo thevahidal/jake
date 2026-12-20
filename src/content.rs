@@ -32,6 +32,7 @@ impl Doc {
 pub struct Site {
     pub pages: Vec<Doc>,
     pub collections: Vec<Vec<Doc>>,
+    pub intros: Vec<Option<Doc>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -210,7 +211,7 @@ pub fn load(pages_dir: &Path, collections: &[Collection]) -> Result<Site, String
     let mut pages = read_docs(pages_dir, false)?;
     pages.sort_by(|a, b| (a.order, &a.title).cmp(&(b.order, &b.title)));
     no_duplicates(&pages, &pages_dir.display().to_string())?;
-    let mut site = Site { pages, collections: vec![] };
+    let mut site = Site { pages, ..Default::default() };
     let mut folders = vec![pages_dir.to_path_buf()];
     for c in collections {
         let dir = Path::new(&c.folder);
@@ -219,6 +220,7 @@ pub fn load(pages_dir: &Path, collections: &[Collection]) -> Result<Site, String
         }
         folders.push(dir.to_path_buf());
         let mut docs = read_docs(dir, true)?;
+        let intro = docs.iter().position(|d| d.slug == "index").map(|i| docs.remove(i));
         sort_docs(&mut docs, &c.sort);
         no_duplicates(&docs, &c.folder)?;
         let taken = c.filters.iter().chain([&c.page_url]);
@@ -227,6 +229,7 @@ pub fn load(pages_dir: &Path, collections: &[Collection]) -> Result<Site, String
         }
         check_filters(&docs, c);
         site.collections.push(docs);
+        site.intros.push(intro);
     }
     if let Some(p) = site.pages.iter().find(|p| p.slug == "img" || collections.iter().any(|c| c.url.eq_ignore_ascii_case(&p.slug))) {
         return Err(format!("{}/{}.md: '{}' is a reserved name", pages_dir.display(), p.slug, p.slug));

@@ -615,6 +615,7 @@ struct Listing<'a> {
     dir: String,
     heading: String,
     subset: Vec<&'a Doc>,
+    intro: Option<&'a Doc>,
     active: Option<(&'a str, &'a str)>,
 }
 
@@ -631,16 +632,18 @@ fn listing(data: &Data, site: &Site, l: &Listing, files: &mut Files, urls: &mut 
         let lr = format!("{root}{}", data.prefix);
         let page_label = c.text.page_of.replace("{page}", &n.to_string()).replace("{pages}", &pages.to_string());
         let link = |p: usize| format!("{lr}{}/", path_of(p));
+        let description = l.intro.and_then(|i| i.description.as_ref()).or(c.description.as_ref());
         let body = html! {
             div class="prose" {
                 header class="doc-head" {
                     h1 { (l.heading) }
-                    @if let Some(d) = c.description.as_ref().filter(|_| l.active.is_none()) { p { (d) } }
+                    @if let Some(d) = description.filter(|_| l.active.is_none()) { p { (d) } }
                     p class="meta" {
                         @if l.active.is_some() { a href=(format!("{lr}{}/", c.url)) { (c.text.all_items) } " " }
                         @if c.feed && !data.base_url.is_empty() && l.active.is_none() { a href=(format!("{lr}{}/feed.xml", c.url)) { (c.text.feed) } }
                     }
                 }
+                @if let Some(i) = l.intro.filter(|_| n == 1) { (PreEscaped(i.html.replace("=\"img/", &format!("=\"{root}img/")))) }
             }
             @if !c.search.is_empty() && l.active.is_none() {
                 div class="search" {
@@ -677,15 +680,19 @@ fn listing(data: &Data, site: &Site, l: &Listing, files: &mut Files, urls: &mut 
         if pages > 1 { title = format!("{title} \u{b7} {page_label}"); }
         let meta = Meta {
             title,
-            description: c.description.clone().filter(|_| l.active.is_none()),
+            description: description.cloned().filter(|_| l.active.is_none()),
             path: format!("{}{path}/", data.prefix),
             kind: "collection",
+            image: l.intro.and_then(|i| i.image.clone()),
+            keywords: l.intro.and_then(|i| i.keywords.clone()),
+            canonical: l.intro.and_then(|i| i.canonical.clone()),
+            noindex: l.intro.is_some_and(|i| i.noindex),
             prev: (n > 1).then(|| format!("{}{}/", data.prefix, path_of(n - 1))),
             next: (n < pages).then(|| format!("{}{}/", data.prefix, path_of(n + 1))),
             ..Default::default()
         };
         files.push((format!("{}{path}/index.html", data.prefix), shell(data, site, &root, &c.url, &meta, false, body)?));
-        urls.push((format!("{}{path}/", data.prefix), None));
+        if !l.intro.is_some_and(|i| i.noindex) { urls.push((format!("{}{path}/", data.prefix), l.intro.and_then(|i| i.updated.clone().or(i.date.clone())))); }
     }
     Ok(())
 }
@@ -754,13 +761,14 @@ fn build_lang(data: &Data, site: &Site, files: &mut Files, urls: &mut Urls) -> R
         files.push((format!("{pre}{}/index.html", p.slug), doc_page(data, site, p, None, &format!("{up}../"))?));
         if !p.noindex { urls.push((format!("{pre}{}/", p.slug), p.updated.clone().or(p.date.clone()))); }
     }
-    for (c, docs) in data.collections.iter().zip(&site.collections) {
+    for ((c, docs), intro) in data.collections.iter().zip(&site.collections).zip(&site.intros) {
         if docs.is_empty() { continue; }
-        let all = Listing { c, docs, dir: c.url.clone(), heading: c.name.clone(), subset: docs.iter().collect(), active: None };
+        let intro = intro.as_ref();
+        let all = Listing { c, docs, dir: c.url.clone(), heading: intro.map_or(c.name.clone(), |i| i.title.clone()), subset: docs.iter().collect(), intro, active: None };
         listing(data, site, &all, files, urls)?;
         for field in &c.filters {
             for g in groups(docs, field) {
-                let l = Listing { c, docs, dir: format!("{}/{field}/{}", c.url, g.slug), heading: g.label.clone(), subset: g.docs.clone(), active: Some((field, &g.slug)) };
+                let l = Listing { c, docs, dir: format!("{}/{field}/{}", c.url, g.slug), heading: g.label.clone(), subset: g.docs.clone(), intro: None, active: Some((field, &g.slug)) };
                 listing(data, site, &l, files, urls)?;
             }
         }

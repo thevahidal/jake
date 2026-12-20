@@ -128,6 +128,8 @@ nav = false                         # hide a page from the nav
 Your Markdown here.
 ```
 
+A collection's main page can have its own text. Add `index.md` to the collection folder (for example `content/blog/index.md`) with the same front matter: its title, description and image become the list page's heading and meta tags, and the Markdown shows above the list. It is optional and never listed as a post.
+
 SEO is built in. Every page gets a canonical URL (with `base_url`), Open Graph and Twitter tags, a JSON-LD block (WebSite, WebPage, BlogPosting, CollectionPage), `rel=prev/next` on paginated lists, and `hreflang` for languages. Jake also writes `sitemap.xml` (with `lastmod`) and `robots.txt`, and warns about files with no title or description.
 Images go in `dist/img/`; reference them in Markdown as `![alt](img/x.png)` and Jake fixes the path for each page.
 
