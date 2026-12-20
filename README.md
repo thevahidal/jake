@@ -10,7 +10,7 @@
   <br />
   <br />
   <a href="https://thevahidal.github.io/jake">
-      <img src='docs/demo.png' alt='A Jake site using the grid theme'>
+      <img src='docs/screenshot.png' alt='A Jake site using the grid theme'>
   </a>
 </div>
 
@@ -86,7 +86,7 @@ per_page = 0                   # 0 = everything on one page, else /blog/page/2/
 filters = ["tags"]             # front-matter fields to filter by: /blog/tags/<value>/
 search = []                    # fields the search box looks at; empty = no search
 page_url = "page"
-layout = "list"                # or "grid" (cards with the post's image)
+layout = "list"                # or "grid" (big cards)
 feed = true                    # Atom feed at /blog/feed.xml (needs base_url)
 newsletter = "https://..."     # shows an email form under the list and each post
 
@@ -114,7 +114,7 @@ title = "My post"                   # <title>, og:title, headline
 description = "One sentence for search results and link previews"
 date = 2026-12-19                   # published
 updated = 2027-01-05                # modified (sitemap, feed, structured data)
-image = "cover.png"                 # og:image, from dist/img/ or a full URL
+image = "cover.png"                 # thumbnail on cards, cover on the post, and og:image (from img/ or a full URL)
 keywords = ["rust", "tools"]
 author = "Your Name"
 canonical = "https://elsewhere.com/original"

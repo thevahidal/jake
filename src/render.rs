@@ -543,6 +543,7 @@ fn doc_page(data: &Data, site: &Site, doc: &Doc, c: Option<&Collection>, root: &
                     }
                 }
             }
+            @if let Some(i) = &doc.image { img class="cover" src=(asset_at(root, i)) alt=""; }
             (PreEscaped(doc.html.replace("=\"img/", &format!("=\"{root}img/"))))
             @if let Some(c) = c {
                 @if let Some(action) = &c.newsletter { (newsletter(action, c)) }
@@ -595,7 +596,7 @@ fn groups<'a>(docs: &'a [Doc], field: &str) -> Vec<Group<'a>> {
 fn post_card(data: &Data, c: &Collection, d: &Doc, root: &str) -> Markup {
     html! {
         a class="card ghost" href=(format!("{root}{}{}/{}/", data.prefix, c.url, enc(&d.slug))) {
-            @if c.layout == "grid" { @if let Some(i) = &d.image { img class="thumb" src=(asset_at(root, i)) alt="" loading="lazy"; } }
+            @if let Some(i) = &d.image { img class="thumb" src=(asset_at(root, i)) alt="" loading="lazy"; }
             @if let Some(t) = &d.date { time class="date" datetime=(t) { (pretty_date(t, &data.text.months)) } }
             span class="text" {
                 strong class="title" { (d.title) }
@@ -705,7 +706,7 @@ fn search_index(data: &Data, c: &Collection, docs: &[Doc]) -> String {
         .map(|d| {
             let text: String = c.search.iter().flat_map(|f| d.values(f)).map(|v| v.to_lowercase()).collect::<Vec<_>>().join(" ");
             let pretty = d.date.as_deref().map(|t| pretty_date(t, &data.text.months)).unwrap_or_default();
-            let image = d.image.as_deref().filter(|_| c.layout == "grid").map(|i| js(&asset(i))).unwrap_or_else(|| "\"\"".into());
+            let image = d.image.as_deref().map(|i| js(&asset(i))).unwrap_or_else(|| "\"\"".into());
             format!(
                 "{{\"t\":{},\"x\":{},\"d\":{},\"i\":{image},\"u\":{},\"s\":{}}}",
                 js(&d.title), js(d.description.as_deref().unwrap_or_default()), js(&pretty), js(&format!("{}{}/{}/", data.prefix, c.url, enc(&d.slug))), js(&text)

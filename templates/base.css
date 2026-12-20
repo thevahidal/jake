@@ -214,6 +214,10 @@ details.section > summary { margin-bottom: 1rem; }
 .back { margin-top: 2.5rem; font-size: .9rem; }
 .posts { margin-top: 0; }
 .posts .card { align-items: baseline; gap: 1.25rem; }
+.posts .card .thumb { align-self: center; }
+.posts:has(.thumb) .card:not(:has(.thumb)) .date { margin-left: calc(2.75rem + 1.25rem); }
+.cover { display: block; width: 100%; height: auto; max-height: 24rem; object-fit: cover; border-radius: var(--radius); margin: 0 0 1.75rem; }
+.prose img { max-width: 100%; height: auto; }
 .date { flex: none; min-width: 6rem; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
 
 .thumb { background: var(--card-border); }

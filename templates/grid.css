@@ -128,7 +128,7 @@ article.prose > *:not(header):not(pre):not(img) { max-width: 46rem; }
 .prose .doc-head { padding: 0; }
 .prose a { text-decoration-color: var(--line); }
 .prose pre, .prose code { border-radius: 0; background: var(--hover); border-color: var(--line); }
-.prose img { border-radius: 0; border: 1px solid var(--line); }
+.prose img, .cover { border-radius: 0; border: 1px solid var(--line); }
 div.prose { padding-bottom: 1.5rem; }
 .posts { margin: 0; }
 .posts .card { padding: 1.25rem 1.5rem; }
