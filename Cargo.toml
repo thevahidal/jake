@@ -1,6 +1,6 @@
 [package]
 name = "jake"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 description = "Effortlessly create and deploy your own one-link website on GitHub."
 

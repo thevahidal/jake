@@ -1,0 +1,33 @@
+name: Jake
+description: Build a Jake site from data.toml, content/ and dist/img.
+inputs:
+  config:
+    description: Path to the config file
+    default: data.toml
+  out:
+    description: Output folder
+    default: dist
+runs:
+  using: composite
+  steps:
+    - name: Install Jake
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REF: ${{ github.action_ref }}
+      run: |
+        repo=thevahidal/jake
+        if [[ "$REF" =~ ^v[0-9]+$ ]]; then
+          tag=$(gh api "repos/$repo/releases" --jq "[.[] | select(.tag_name | startswith(\"$REF.\"))][0].tag_name")
+        elif [[ "$REF" =~ ^v[0-9] ]]; then
+          tag="$REF"
+        else
+          tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+        fi
+        [ -n "$tag" ] || { echo "no Jake release found for $REF"; exit 1; }
+        gh release download "$tag" -R "$repo" -p jake-linux-x86_64 -D "$RUNNER_TEMP" --clobber
+        chmod +x "$RUNNER_TEMP/jake-linux-x86_64"
+        echo "Using Jake $tag"
+    - name: Build site
+      shell: bash
+      run: '"$RUNNER_TEMP/jake-linux-x86_64" --config "${{ inputs.config }}" --out "${{ inputs.out }}"'

@@ -6,7 +6,7 @@ mod serve;
 use config::Data;
 use std::{fs, path::{Path, PathBuf}, process::ExitCode};
 
-const HELP: &str = "Usage: jake [serve|templates|new-theme NAME] [--config data.toml] [--out dist] [--template NAME] [--port 8000]";
+const HELP: &str = "Usage: jake [serve|templates|new-theme NAME] [--config data.toml] [--out dist] [--template NAME] [--port 8000] [--version]";
 
 struct Options {
     config: String,
@@ -112,6 +112,10 @@ fn run() -> Result<(), String> {
             }
             "templates" => {
                 render::TEMPLATES.iter().for_each(|(n, _)| println!("{n}"));
+                return Ok(());
+            }
+            "--version" => {
+                println!("jake {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             "serve" => serve = true,

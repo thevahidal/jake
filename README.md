@@ -280,6 +280,42 @@ If `gtag_id` is set, link clicks are sent to Google Analytics as events.
 
 That's all you need to do. Now, you can sit back and relax while your website gets deployed. You can monitor the progress in the `Actions` tab of your repository. Once the deployment is complete, you can access your brand new one-link website at `<yourusername>.github.io` (If you chose `<yourusername>.github.io` as your repository name) or `<yourusername>.github.io/repo-name/`.
 
+### Updating Jake
+
+Your site repo doesn't need Jake's source. Keep only `data.toml`, `content/`, `dist/img/` (and your own theme `.css` if you have one), and build with the Jake action in `.github/workflows/static.yml`:
+
+```yaml
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: thevahidal/jake@v1
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+`@v1` follows every compatible release, so fixes and new themes arrive on your next deploy. Pin an exact version (`@v1.2.0`) to freeze it. Breaking changes ship as `@v2`, and you change that one line when you're ready. Check the version you use with `jake --version`.
+
 ### FAQ
 
 <details>
