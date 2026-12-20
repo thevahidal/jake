@@ -369,7 +369,10 @@ impl Data {
         }
         for (k, v) in &self.colors {
             one_of("colors key", k, COLOR_KEYS)?;
-            if v.contains(['<', '>', '{', '}', ';']) { return Err(format!("invalid colors.{k} '{v}'")); }
+            let lower = v.to_lowercase();
+            if v.contains(['<', '>', '{', '}', ';', '\\']) || ["/*", "url(", "@import", "expression("].iter().any(|b| lower.contains(b)) {
+                return Err(format!("invalid colors.{k} '{v}'"));
+            }
         }
         for s in &self.sections {
             if s.collapsible && s.title.is_empty() {

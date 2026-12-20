@@ -91,7 +91,11 @@ fn langs_label(text: &str, code: &str) -> String {
 }
 
 fn new_theme(name: &str) -> Result<(), String> {
-    let path = format!("{}.css", name.trim_end_matches(".css"));
+    let name = name.trim_end_matches(".css");
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("a theme name can use letters, digits, - and _ only".into());
+    }
+    let path = format!("{name}.css");
     if Path::new(&path).exists() { return Err(format!("{path} already exists")); }
     let (_, css) = render::TEMPLATES.iter().find(|(n, _)| *n == "catppuccin").ok_or("missing base theme")?;
     fs::write(&path, css).map_err(|e| format!("{path}: {e}"))?;

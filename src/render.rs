@@ -80,6 +80,9 @@ fn overrides(data: &Data) -> String {
     if let Some(v) = &data.radius { vars.push(format!("--radius:{v}")); }
     if let Some(v) = &data.width { vars.push(format!("--max-width:{v}")); }
     if let Some(v) = &data.background { vars.push(format!("--bg-image:{v}")); }
+    if let Some(c) = data.colors.get("accent").filter(|_| !data.colors.contains_key("accent-fg")) {
+        vars.push(format!("--accent-fg:{}", accent_fg(c)));
+    }
     vars.extend(data.colors.iter().map(|(k, v)| format!("--{k}:{v}")));
     format!(":root{{{}}}", vars.join(";"))
 }
@@ -816,11 +819,29 @@ fn add_hreflang(data: &Data, files: &mut Files) {
     }
 }
 
+fn link_languages(data: &Data, files: &mut Files) {
+    let lang_of = |p: &str| data.langs.iter().skip(1).find(|l| p.starts_with(&l.2)).map_or(0, |l| data.langs.iter().position(|x| x.0 == l.0).unwrap_or(0));
+    let paths: std::collections::HashSet<String> = files.iter().map(|(p, _)| p.clone()).collect();
+    for (path, html) in files.iter_mut() {
+        if !path.ends_with("/index.html") { continue; }
+        let rel = &path[data.langs[lang_of(path)].2.len()..];
+        let dir = rel.trim_end_matches("index.html");
+        if dir.is_empty() { continue; }
+        for (code, _, prefix) in &data.langs {
+            if !paths.contains(&format!("{prefix}{rel}")) { continue; }
+            let end = format!("\" hreflang=\"{code}\" lang=\"");
+            let Some(at) = html.find(&end) else { continue };
+            html.insert_str(at, &enc(dir));
+        }
+    }
+}
+
 pub fn build(sites: &[(Data, Site)]) -> Result<Vec<(String, String)>, String> {
     let (mut files, mut urls) = (vec![], vec![]);
     for (data, site) in sites { build_lang(data, site, &mut files, &mut urls)?; }
     let data = &sites[0].0;
     no_clashes(&files)?;
+    if data.langs.len() > 1 { link_languages(data, &mut files); }
     if !data.base_url.is_empty() { add_hreflang(data, &mut files); }
     if !data.base_url.is_empty() {
         files.push(("sitemap.xml".into(), sitemap(data, &urls)));

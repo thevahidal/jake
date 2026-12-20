@@ -170,6 +170,8 @@ folder = "content/fa/blog"
 url = "blog"
 ```
 
+The language switcher in the nav opens the same page in the other language when it exists there (same path), and that language's home page when it doesn't. Name a page or post the same in each language to link them.
+
 For an email link use a social: `icon = "gmail"`, `url = "mailto:you@example.com"`.
 RTL languages flip the layout automatically, but themes are only lightly tested in RTL.
 
