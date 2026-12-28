@@ -1,5 +1,5 @@
 use crate::config::{Collection, Data, Item, Link, Section};
-use crate::content::{slugify, Doc, Site};
+use crate::content::{add_days, slugify, Doc, Site};
 use std::collections::BTreeMap;
 use maud::{html, Markup, PreEscaped, DOCTYPE};
 use std::fs;
@@ -17,6 +17,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("solarized", include_str!("../templates/solarized.css")),
     ("vercel", include_str!("../templates/vercel.css")),
     ("grid", include_str!("../templates/grid.css")),
+    ("arcade", include_str!("../templates/arcade.css")),
 ];
 
 const SCRIPT: &str = r#"const $=s=>document.querySelectorAll(s),now=Date.now();
@@ -118,11 +119,15 @@ fn classes(base: &str, item: &Item, animate: bool) -> String {
     class
 }
 
+fn new_tab(url: &str) -> Option<&'static str> {
+    url.contains(':').then_some("_blank")
+}
+
 fn card(item: &Item, url: &str, style: &str, index: usize, animate: bool) -> Markup {
     let title = item.title.as_deref().unwrap_or_default();
     let base = if item.featured { format!("card {style} featured") } else { format!("card {style}") };
     html! {
-        a class=(classes(&base, item, animate)) style=(format!("--i:{index}")) href=(url) target="_blank" rel="noopener"
+        a class=(classes(&base, item, animate)) style=(format!("--i:{index}")) href=(url) target=[new_tab(url)] rel="noopener"
             data-warning=[item.warning.as_deref()] data-from=[item.show_from.as_deref()] data-until=[item.show_until.as_deref()] {
             @if let Some(src) = &item.image { img class="thumb" src=(asset(src)) alt="" loading="lazy"; }
             @if let Some(src) = &item.icon { (icon(src)) }
@@ -137,7 +142,7 @@ fn card(item: &Item, url: &str, style: &str, index: usize, animate: bool) -> Mar
 
 fn chip(item: &Item, link: &Link) -> Markup {
     html! {
-        a class="chip" href=(link.url) target="_blank" rel="noopener" data-warning=[item.warning.as_deref()] {
+        a class="chip" href=(link.url) target=[new_tab(&link.url)] rel="noopener" data-warning=[item.warning.as_deref()] {
             @if let Some(src) = &link.icon { (icon(src)) }
             (link.title)
         }
@@ -155,7 +160,7 @@ fn multi_card(item: &Item, style: &str, index: usize, animate: bool) -> Markup {
             span class="text" {
                 strong class="title" {
                     @if let Some(url) = &item.url {
-                        a class="card-link" href=(url) target="_blank" rel="noopener" data-warning=[item.warning.as_deref()] { (title) }
+                        a class="card-link" href=(url) target=[new_tab(url)] rel="noopener" data-warning=[item.warning.as_deref()] { (title) }
                     } @else { (title) }
                 }
                 @if let Some(d) = &item.description { span class="desc" { (d) } }
@@ -220,7 +225,32 @@ fn item(section: &Section, item: &Item, index: usize, animate: bool) -> Markup {
     }
 }
 
-fn section(data: &Data, s: &Section, offset: usize) -> Markup {
+fn sourced(data: &Data, site: &Site, s: &Section) -> Vec<Item> {
+    let Some(source) = &s.source else { return vec![] };
+    let promoted = source == "promoted";
+    let posts = data.collections.iter().zip(&site.collections).filter(|(c, _)| promoted || c.url == *source);
+    let mut docs: Vec<(String, &Doc)> = posts.flat_map(|(c, docs)| docs.iter().map(move |d| (format!("{}/{}/", c.url, enc(&d.slug)), d))).collect();
+    if promoted {
+        docs.extend(site.pages.iter().map(|d| (format!("{}/", enc(&d.slug)), d)));
+        docs.retain(|(_, d)| d.promote);
+        docs.sort_by(|a, b| b.1.date.cmp(&a.1.date));
+    }
+    if s.limit > 0 { docs.truncate(s.limit); }
+    docs.into_iter()
+        .map(|(url, d)| Item {
+            title: Some(d.title.clone()),
+            description: d.description.clone(),
+            url: Some(url),
+            image: d.image.clone(),
+            badge: d.values("badge").first().cloned().or((s.layout() == "banner").then(|| data.text.new.clone())),
+            featured: promoted && s.layout() != "banner",
+            show_until: d.date.as_deref().filter(|_| s.days > 0).and_then(|date| add_days(date, s.days)),
+            ..Default::default()
+        })
+        .collect()
+}
+
+fn section(data: &Data, s: &Section, items: &[&Item], offset: usize) -> Markup {
     let style = s.icon_size.as_ref().map(|v| format!("--icon-size:{v}"));
     let head = html! {
         @if !s.title.is_empty() { h2 { (s.title) } }
@@ -228,26 +258,26 @@ fn section(data: &Data, s: &Section, offset: usize) -> Markup {
     };
     let has_head = !s.title.is_empty() || s.description.is_some();
     let is_featured = |i: &Item| i.featured && (i.url.is_some() || !i.links.is_empty());
-    let items = html! {
-        @if s.items.iter().any(is_featured) {
+    let cards = html! {
+        @if items.iter().any(|i| is_featured(i)) {
             div class="items featured-grid" {
-                @for (i, it) in s.items.iter().enumerate().filter(|(_, it)| is_featured(it)) { (item(s, it, offset + i, data.animations)) }
+                @for (i, it) in items.iter().enumerate().filter(|(_, it)| is_featured(it)) { (item(s, it, offset + i, data.animations)) }
             }
         }
         div class={"items " (s.layout())} {
-            @for (i, it) in s.items.iter().enumerate().filter(|(_, it)| !is_featured(it)) { (item(s, it, offset + i, data.animations)) }
+            @for (i, it) in items.iter().enumerate().filter(|(_, it)| !is_featured(it)) { (item(s, it, offset + i, data.animations)) }
         }
     };
     html! {
         @if s.collapsible {
             details class="section collapsible" style=[style] open[!s.collapsed] {
                 summary class="section-head" { (head) }
-                (items)
+                (cards)
             }
         } @else {
             section class="section" style=[style] {
                 @if has_head { header class="section-head" { (head) } }
-                (items)
+                (cards)
             }
         }
     }
@@ -491,17 +521,27 @@ fn shell(data: &Data, site: &Site, root: &str, current: &str, meta: &Meta, split
 
 fn home(data: &Data, site: &Site) -> Result<String, String> {
     let rise = if data.animations { " rise" } else { "" };
+    let has_promoted = site.pages.iter().chain(site.collections.iter().flatten()).any(|d| d.promote);
+    if has_promoted && !data.sections.iter().any(|s| s.source.as_deref() == Some("promoted")) {
+        eprintln!("jake: warning: some files have promote = true, but no section has source = \"promoted\" to show them");
+    }
     let mut offset = data.socials.len() + 1;
-    let sections: Vec<Markup> = data
+    let sections: Vec<(&str, Markup)> = data
         .sections
         .iter()
-        .map(|s| {
-            let m = section(data, s, offset);
-            offset += s.items.len();
-            m
+        .filter_map(|s| {
+            let sourced = sourced(data, site, s);
+            if s.source.is_some() && sourced.is_empty() && s.items.is_empty() { return None; }
+            let items: Vec<&Item> = sourced.iter().chain(&s.items).collect();
+            let m = section(data, s, &items, offset);
+            offset += items.len();
+            Some((s.place.as_str(), m))
         })
         .collect();
+    let at = |place: &str| html! { @for (p, s) in &sections { @if *p == place { (s) } } };
+    let has = |place: &str| sections.iter().any(|(p, _)| *p == place);
     let body = html! {
+        @if has("top") { div class="place-top" { (at("top")) } }
         header class="hero" {
             @if let Some(i) = &data.image { img class={"avatar" (rise)} src=(asset(i)) alt=""; }
             h1 class=(rise.trim()) style="--i:0" { (data.name) }
@@ -509,11 +549,14 @@ fn home(data: &Data, site: &Site) -> Result<String, String> {
             @if !data.socials.is_empty() {
                 nav class={"socials" (rise)} style="--i:2" { @for s in &data.socials { (social(s)) } }
             }
+            @if has("hero") { div class="place-hero" { (at("hero")) } }
         }
-        main { @for s in &sections { (s) } }
+        main { (at("main")) }
     };
     let meta = Meta { title: data.name.clone(), description: data.description.clone(), path: data.prefix.clone(), kind: "home", ..Default::default() };
-    shell(data, site, &up(data), "", &meta, data.page_layout == "split", body)
+    let root = up(data);
+    let page = shell(data, site, &root, "", &meta, data.page_layout == "split", body)?;
+    Ok(if root.is_empty() { page } else { page.replace("=\"img/", &format!("=\"{root}img/")) })
 }
 
 fn filter_links(data: &Data, c: &Collection, doc: &Doc, root: &str) -> Markup {

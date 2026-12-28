@@ -64,13 +64,14 @@ pub struct Text {
     pub dark: String,
     pub made_with: String,
     pub share: String,
+    pub new: String,
     pub months: Vec<String>,
 }
 
 impl Default for Text {
     fn default() -> Self {
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        Self { home: "Home".into(), theme: "Theme".into(), system: "System".into(), light: "Light".into(), dark: "Dark".into(), made_with: "Made with".into(), share: "Share".into(), months: months.map(String::from).to_vec() }
+        Self { home: "Home".into(), theme: "Theme".into(), system: "System".into(), light: "Light".into(), dark: "Dark".into(), made_with: "Made with".into(), share: "Share".into(), new: "New".into(), months: months.map(String::from).to_vec() }
     }
 }
 
@@ -157,6 +158,10 @@ pub struct Section {
     pub icon_size: Option<String>,
     pub collapsible: bool,
     pub collapsed: bool,
+    pub source: Option<String>,
+    pub limit: usize,
+    pub days: usize,
+    pub place: String,
     pub items: Vec<Item>,
 }
 
@@ -244,6 +249,10 @@ impl Default for Section {
             icon_size: None,
             collapsible: false,
             collapsed: false,
+            source: None,
+            limit: 0,
+            days: 0,
+            place: "main".into(),
             items: vec![],
         }
     }
@@ -291,14 +300,14 @@ const TOP_KEYS: &[&str] = &[
 const COLOR_KEYS: &[&str] =
     &["bg", "fg", "muted", "accent", "accent-fg", "card", "card-hover", "card-border", "radius", "line"];
 const CONTENT_KEYS: &[&str] = &["pages"];
-const TEXT_KEYS: &[&str] = &["home", "theme", "system", "light", "dark", "made_with", "share", "months"];
+const TEXT_KEYS: &[&str] = &["home", "theme", "system", "light", "dark", "made_with", "share", "new", "months"];
 const COLLECTION_KEYS: &[&str] = &[
     "name", "folder", "url", "description", "sort", "per_page", "filters", "search", "page_url", "layout", "feed", "newsletter", "text",
 ];
 const COLLECTION_TEXT_KEYS: &[&str] =
     &["all_items", "all_filter", "search_placeholder", "no_results", "read_time", "feed", "newer", "older", "page_of", "subscribe", "email_placeholder"];
 const SECTION_KEYS: &[&str] =
-    &["title", "description", "layout", "direction", "item_style", "icon_size", "collapsible", "collapsed", "items", "icon"];
+    &["title", "description", "layout", "direction", "item_style", "icon_size", "collapsible", "collapsed", "source", "limit", "days", "place", "items", "icon"];
 const ITEM_KEYS: &[&str] = &[
     "title", "description", "url", "icon", "image", "badge", "text", "embed_url", "embed_height", "featured",
     "animate", "show_from", "show_until", "warning", "divider", "form", "placeholder", "links",
@@ -378,7 +387,12 @@ impl Data {
             if s.collapsible && s.title.is_empty() {
                 return Err("a collapsible section needs a title".into());
             }
-            one_of("layout", s.layout(), &["list", "grid", "row", "compact"])?;
+            one_of("layout", s.layout(), &["list", "grid", "row", "compact", "banner"])?;
+            one_of("place", &s.place, &["top", "hero", "main"])?;
+            if let Some(src) = &s.source {
+                let urls = self.collections.iter().map(|c| c.url.as_str());
+                one_of("section source", src, &["promoted"].into_iter().chain(urls).collect::<Vec<_>>())?;
+            }
             one_of("item_style", &s.item_style, &["outline", "filled", "ghost"])?;
             for (n, i) in s.items.iter().enumerate() {
                 if let Some(a) = &i.animate { one_of("animate", a, &["pulse", "shake", "bounce", "glow"])?; }

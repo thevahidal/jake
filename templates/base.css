@@ -284,3 +284,21 @@ details.section > summary { margin-bottom: 1rem; }
   .items.compact .card.has-links { flex-wrap: wrap; align-items: flex-start; }
   .items.compact .card.has-links .links { flex-basis: 100%; margin: .35rem 0 0; }
 }
+
+.items.banner { gap: .5rem; }
+.items.banner .card { justify-content: flex-start; gap: .75rem; padding: .65rem 1rem; text-align: left; }
+.items.banner .card::after { content: "\2192"; margin-inline-start: auto; color: var(--accent); }
+.items.banner .badge { order: -1; }
+.items.banner .thumb { width: 2rem; height: 2rem; order: -2; }
+.items.banner .desc { font-size: .82rem; }
+.place-top, .place-hero { width: 100%; }
+.place-top { margin-bottom: 2rem; }
+.place-hero { margin-top: 1.5rem; }
+:is(.place-top, .place-hero) .section { margin-bottom: 0; }
+@media (min-width: 62rem) {
+  html[data-page="split"] .page > .place-top { grid-column: 1 / -1; grid-row: 2; }
+  html[data-page="split"] .page:has(> .place-top) { grid-template-rows: auto auto 1fr auto; }
+  html[data-page="split"] .page:has(> .place-top) > :is(.hero, main) { grid-row: 3; }
+  html[data-page="split"] .page:has(> .place-top) > footer { grid-row: 4; }
+}
+:is(.place-top, .place-hero):not(:has(.items > :not([hidden]))) { display: none; }

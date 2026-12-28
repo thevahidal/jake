@@ -16,6 +16,7 @@ pub struct Doc {
     pub canonical: Option<String>,
     pub noindex: bool,
     pub nav: bool,
+    pub promote: bool,
     pub order: i64,
     pub fields: BTreeMap<String, Vec<String>>,
     pub html: String,
@@ -49,6 +50,7 @@ struct Front {
     noindex: bool,
     draft: bool,
     nav: Option<bool>,
+    promote: bool,
     order: i64,
     #[serde(flatten)]
     extra: BTreeMap<String, toml::Value>,
@@ -105,6 +107,17 @@ fn real_date(d: &str) -> bool {
     (1..=12).contains(&m) && (1..=max).contains(&day)
 }
 
+pub fn add_days(date: &str, days: usize) -> Option<String> {
+    let date = date.get(..10).filter(|d| date_shaped(d) && real_date(d))?;
+    let (mut y, mut m, mut d): (u32, u32, u32) = (date[..4].parse().ok()?, date[5..7].parse().ok()?, date[8..].parse().ok()?);
+    for _ in 0..days {
+        d += 1;
+        if !real_date(&format!("{y:04}-{m:02}-{d:02}")) { (m, d) = (m + 1, 1); }
+        if m > 12 { (y, m) = (y + 1, 1); }
+    }
+    Some(format!("{y:04}-{m:02}-{d:02}"))
+}
+
 fn real_date_field(name: &str, key: &str, v: Option<&toml::Value>) -> Result<Option<String>, String> {
     let Some(d) = v.map(strings).and_then(|v| v.into_iter().next()) else { return Ok(None) };
     if date_shaped(&d) && !real_date(&d[..10]) { return Err(format!("{name}: {key} '{d}' is not a real date")); }
@@ -155,6 +168,7 @@ fn read_docs(dir: &Path, dated: bool) -> Result<Vec<Doc>, String> {
             canonical: front.canonical,
             noindex: front.noindex,
             nav: front.nav.unwrap_or(true),
+            promote: front.promote,
             order: front.order,
             fields,
             words: body.split_whitespace().count(),

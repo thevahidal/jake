@@ -156,3 +156,5 @@ footer { text-align: center; margin: 0; padding: 1.1rem 1.5rem; font-family: var
 .pager { padding-block: .9rem !important; }
 .tag { border-radius: 0; }
 .footer-links { justify-content: center; }
+.hero .place-hero { grid-column: 1 / -1; margin: 0; border-bottom: 1px solid var(--line); }
+.items.banner .card { padding: .8rem 1.25rem; }

@@ -123,6 +123,8 @@ tags = ["jake"]                     # any other field works as a filter
 draft = true                        # keep it unpublished
 order = 1                           # nav position (pages only)
 nav = false                         # hide a page from the nav
+promote = true                      # show it on the home page (see Promote on the home page)
+badge = "Must read"                 # label on its home page card
 +++
 
 Your Markdown here.
@@ -132,6 +134,37 @@ A collection's main page can have its own text. Add `index.md` to the collection
 
 SEO is built in. Every page gets a canonical URL (with `base_url`), Open Graph and Twitter tags, a JSON-LD block (WebSite, WebPage, BlogPosting, CollectionPage), `rel=prev/next` on paginated lists, and `hreflang` for languages. Jake also writes `sitemap.xml` (with `lastmod`) and `robots.txt`, and warns about files with no title or description.
 Images go in `dist/img/`; reference them in Markdown as `![alt](img/x.png)` and Jake fixes the path for each page.
+
+### Promote on the home page
+
+A section can fill itself from your content, so the home page stays fresh without editing it. Set `source`:
+
+- `"promoted"`: every page or post with `promote = true` in its front matter, newest first, as large cards
+- a collection's `url`, such as `"blog"`: its posts, in the collection's order
+
+`limit` caps how many show, and `days` hides each one that many days after its `date`. `place` says where the section goes: `main` (default), `top` (above everything) or `hero` (under your bio). `layout = "banner"` makes it a slim note.
+
+```toml
+[[sections]]                # announces the newest post for two weeks
+place = "top"
+layout = "banner"
+source = "blog"
+limit = 1
+days = 14
+
+[[sections]]                # a note you write yourself, e.g. for a release
+place = "hero"
+layout = "banner"
+[[sections.items]]
+title = "v2.0 is out"
+url = "https://example.com/releases/v2"
+badge = "Release"
+show_until = "2027-02-01"
+
+[[sections]]
+title = "Highlights"
+source = "promoted"
+```
 
 ### Theme, footer and languages
 
@@ -151,6 +184,7 @@ label = "English"       # shown in the language switcher
 [text]                  # every word Jake adds, e.g. to translate
 home = "Home"
 made_with = "Made with"
+new = "New"             # badge on banners filled from a source
 months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 ```
 
@@ -218,6 +252,7 @@ Each built-in follows an established theme. Run `jake templates` to list them:
 | `solarized` | Solarized light / dark |
 | `vercel` | Vercel Geist, black and white |
 | `grid` | flat boxed layout with connected hairlines |
+| `arcade` | chunky game-studio look with big cover art; the first featured item becomes a hero |
 
 All follow the visitor's light or dark setting; `theme = "light"` or `"dark"` forces one.
 Preview one without editing anything: `cargo run --release -- --template nord`.
@@ -255,7 +290,7 @@ radius = "4px"
 
 #### Sections and items
 
-A section (`[[sections]]`) has `title`, `description`, `layout` (`list`, `grid`, `row` or `compact`), `item_style` (`outline`, `filled` or `ghost`), `icon_size`, and `collapsible` / `collapsed` for an accordion.
+A section (`[[sections]]`) has `title`, `description`, `layout` (`list`, `grid`, `row`, `compact` or `banner`), `source`, `limit`, `days` and `place` (see [Promote on the home page](#promote-on-the-home-page)), `item_style` (`outline`, `filled` or `ghost`), `icon_size`, and `collapsible` / `collapsed` for an accordion.
 
 An item (`[[sections.items]]`) is one of:
 

@@ -5,7 +5,7 @@ image = "jake.webp"
 base_url = "https://thevahidal.github.io/jake"
 gtag_id = "G-XLJ81DCZFV"
 
-# catppuccin | tokyo-night | rose-pine | dracula | nord | gruvbox | github | solarized | vercel | grid | path/to/custom.css
+# catppuccin | tokyo-night | rose-pine | dracula | nord | gruvbox | github | solarized | vercel | grid | arcade | path/to/custom.css
 template = "catppuccin"
 theme = "auto"
 primary_color = "#d81b60"
