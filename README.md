@@ -170,7 +170,7 @@ source = "promoted"
 
 ```toml
 theme = "system"        # system (same as auto), light or dark
-theme_toggle = true     # a button that cycles system, light and dark and remembers the choice
+theme_toggle = true     # a button that switches between light and dark and remembers the choice
 footer_text = "Built by me."
 footer = true           # the "Made with Jake" line
 [[footer_links]]

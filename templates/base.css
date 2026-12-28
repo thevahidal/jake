@@ -104,6 +104,9 @@ footer p { margin: .2rem 0; }
 .share.theme-toggle.first { right: 1rem; }
 .langs { display: flex; gap: .25rem; margin-inline-start: auto; }
 .filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.2rem; }
+.filter-sep { width: 1px; margin: .35rem .3rem; background: var(--card-border); }
+.filter-sep:nth-child(2) { display: none; }
+@media (max-width: 34rem) { .filter-sep { display: none; } }
 .tag { padding: .3rem .8rem; border-radius: 999px; font-size: .82rem; color: var(--muted); text-decoration: none; border: 1px solid var(--card-border); }
 .tag:hover, .tag[aria-current] { color: var(--fg); border-color: var(--accent); }
 .search input { width: 100%; padding: .75rem 1rem; margin: 0 0 1.2rem; font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); }
@@ -302,3 +305,4 @@ details.section > summary { margin-bottom: 1rem; }
   html[data-page="split"] .page:has(> .place-top) > footer { grid-row: 4; }
 }
 :is(.place-top, .place-hero):not(:has(.items > :not([hidden]))) { display: none; }
+.section:has(.items > [hidden]):not(:has(.items > :not([hidden]))) { display: none; }

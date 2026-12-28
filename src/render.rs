@@ -23,7 +23,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
 const SCRIPT: &str = r#"const $=s=>document.querySelectorAll(s),now=Date.now();
 $('[data-from],[data-until]').forEach(e=>{const f=e.dataset.from,u=e.dataset.until;if((f&&now<Date.parse(f))||(u&&now>Date.parse(u)))e.hidden=true});
 document.addEventListener('click',e=>{const a=e.target.closest('a.card,a.card-link,a.chip,a.social');if(!a)return;const w=a.dataset.warning;if(w&&!confirm(w)){e.preventDefault();return}window.gtag&&gtag('event','select_content',{content_type:'link',item_id:a.href})});
-$('[data-theme-toggle]').forEach(b=>{const o=['auto','light','dark'],n=JSON.parse(b.dataset.names),g=()=>{try{return localStorage.getItem('jake-theme')}catch(_){return null}},s=t=>{document.documentElement.dataset.theme=t;b.title=b.ariaLabel=b.dataset.label+': '+n[t]};s(g()||b.dataset.default);b.onclick=()=>{const t=o[(o.indexOf(g()||b.dataset.default)+1)%3];try{localStorage.setItem('jake-theme',t)}catch(_){}s(t)}});
+$('[data-theme-toggle]').forEach(b=>{const n=JSON.parse(b.dataset.names),g=()=>{try{return localStorage.getItem('jake-theme')}catch(_){return null}},s=t=>{document.documentElement.dataset.theme=t;b.title=b.ariaLabel=b.dataset.label+': '+n[t]};s(g()||b.dataset.default);b.onclick=()=>{const c=g()||b.dataset.default,dark=c=='auto'?matchMedia('(prefers-color-scheme:dark)').matches:c=='dark',t=dark?'light':'dark';try{localStorage.setItem('jake-theme',t)}catch(_){}s(t)}});
 $('[data-share]').forEach(b=>b.onclick=async()=>{const d={title:document.title,url:location.href};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);b.classList.add('done');setTimeout(()=>b.classList.remove('done'),1800)}}catch(_){}});"#;
 
 fn template_css(name: &str) -> Result<String, String> {
@@ -231,6 +231,9 @@ fn sourced(data: &Data, site: &Site, s: &Section) -> Vec<Item> {
     let posts = data.collections.iter().zip(&site.collections).filter(|(c, _)| promoted || c.url == *source);
     let mut docs: Vec<(String, &Doc)> = posts.flat_map(|(c, docs)| docs.iter().map(move |d| (format!("{}/{}/", c.url, enc(&d.slug)), d))).collect();
     if promoted {
+        for ((c, posts), intro) in data.collections.iter().zip(&site.collections).zip(&site.intros) {
+            if !posts.is_empty() { docs.extend(intro.iter().map(|d| (format!("{}/", c.url), d))); }
+        }
         docs.extend(site.pages.iter().map(|d| (format!("{}/", enc(&d.slug)), d)));
         docs.retain(|(_, d)| d.promote);
         docs.sort_by(|a, b| b.1.date.cmp(&a.1.date));
@@ -521,7 +524,7 @@ fn shell(data: &Data, site: &Site, root: &str, current: &str, meta: &Meta, split
 
 fn home(data: &Data, site: &Site) -> Result<String, String> {
     let rise = if data.animations { " rise" } else { "" };
-    let has_promoted = site.pages.iter().chain(site.collections.iter().flatten()).any(|d| d.promote);
+    let has_promoted = site.pages.iter().chain(site.collections.iter().flatten()).chain(site.intros.iter().flatten()).any(|d| d.promote);
     if has_promoted && !data.sections.iter().any(|s| s.source.as_deref() == Some("promoted")) {
         eprintln!("jake: warning: some files have promote = true, but no section has source = \"promoted\" to show them");
     }
@@ -697,10 +700,11 @@ fn listing(data: &Data, site: &Site, l: &Listing, files: &mut Files, urls: &mut 
                         placeholder=(c.text.search_placeholder) aria-label=(c.text.search_placeholder) autocomplete="off";
                 }
             }
-            @for (field, gs) in &all_groups {
-                @if !gs.is_empty() {
-                    nav class="filters" aria-label=(field) {
-                        a class="tag" href=(format!("{lr}{}/", c.url)) aria-current=[l.active.is_none().then_some("page")] { (c.text.all_filter) }
+            @if all_groups.iter().any(|(_, gs)| !gs.is_empty()) {
+                nav class="filters" aria-label=(c.filters.join(", ")) {
+                    a class="tag" href=(format!("{lr}{}/", c.url)) aria-current=[l.active.is_none().then_some("page")] { (c.text.all_filter) }
+                    @for (field, gs) in all_groups.iter().filter(|(_, gs)| !gs.is_empty()) {
+                        span class="filter-sep" aria-hidden="true" {}
                         @for g in gs {
                             a class="tag" href=(format!("{lr}{}/{field}/{}/", c.url, enc(&g.slug)))
                                 aria-current=[(l.active == Some((field.as_str(), g.slug.as_str()))).then_some("page")] { (g.label) }
