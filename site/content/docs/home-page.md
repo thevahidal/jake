@@ -42,6 +42,31 @@ form = "https://your-newsletter-service.example/subscribe"
 title = "Subscribe"
 ```
 
+## Icons and images
+
+Give a link an `icon` or an `image`:
+
+```toml
+[[sections.items]]
+title = "Instagram"
+icon = "instagram"           # a name from simpleicons.org, or an image URL
+url = "https://instagram.com/you"
+
+[[sections.items]]
+title = "My shop"
+image = "shop.jpg"           # a file in dist/img/, or a full URL
+url = "https://example.com/shop"
+```
+
+They sit beside the text. To move them to the right edge and keep the text centered, add this at the top of `data.toml`:
+
+```toml
+custom_css = """
+.items.list .card { padding-inline: 5rem; }
+.items.list .card > :is(.icon, .thumb) { position: absolute; right: 1.25rem; }
+"""
+```
+
 ## Several links on one card
 
 ```toml
