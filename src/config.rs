@@ -155,6 +155,7 @@ pub struct Section {
     pub layout: Option<String>,
     pub direction: Option<String>,
     pub item_style: String,
+    pub shape: Option<String>,
     pub icon_size: Option<String>,
     pub collapsible: bool,
     pub collapsed: bool,
@@ -246,6 +247,7 @@ impl Default for Section {
             layout: None,
             direction: None,
             item_style: "outline".into(),
+            shape: None,
             icon_size: None,
             collapsible: false,
             collapsed: false,
@@ -307,7 +309,7 @@ const COLLECTION_KEYS: &[&str] = &[
 const COLLECTION_TEXT_KEYS: &[&str] =
     &["all_items", "all_filter", "search_placeholder", "no_results", "read_time", "feed", "newer", "older", "page_of", "subscribe", "email_placeholder"];
 const SECTION_KEYS: &[&str] =
-    &["title", "description", "layout", "direction", "item_style", "icon_size", "collapsible", "collapsed", "source", "limit", "days", "place", "items", "icon"];
+    &["title", "description", "layout", "direction", "item_style", "icon_size", "shape", "collapsible", "collapsed", "source", "limit", "days", "place", "items", "icon"];
 const ITEM_KEYS: &[&str] = &[
     "title", "description", "url", "icon", "image", "badge", "text", "embed_url", "embed_height", "featured",
     "animate", "show_from", "show_until", "warning", "divider", "form", "placeholder", "links",

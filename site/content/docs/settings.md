@@ -46,6 +46,7 @@ These go at the top of `data.toml`.
 | `place` | `main` (default), `top` or `hero` (under your bio) |
 | `item_style` | `outline` (default), `filled` or `ghost` |
 | `icon_size` | Any CSS size |
+| `shape` | What the light turns into (Murth theme only). See [Themes](../themes/) |
 | `collapsible`, `collapsed` | Make the section fold, and start folded |
 | `source` | `promoted`, or a collection's `url`, to fill it from your content |
 | `limit` | The most entries to show from `source` |

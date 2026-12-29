@@ -92,7 +92,7 @@ title = "Pages and a blog"
 description = "Drop in Markdown files. Get listings, filters, search and an Atom feed."
 url = "docs/pages-and-blog/"
 [[sections.items]]
-title = "11 themes"
+title = "12 themes"
 description = "Light and dark in every one. Change a color or write your own."
 url = "docs/themes/"
 [[sections.items]]
@@ -155,6 +155,10 @@ url = "docs/themes/"
 [[sections.items]]
 title = "Arcade"
 image = "theme-arcade.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Murth"
+image = "theme-murth.webp"
 url = "docs/themes/"
 [[sections.items]]
 title = "Your own"

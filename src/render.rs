@@ -18,7 +18,10 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("vercel", include_str!("../templates/vercel.css")),
     ("grid", include_str!("../templates/grid.css")),
     ("arcade", include_str!("../templates/arcade.css")),
+    ("murth", include_str!("../templates/murth.css")),
 ];
+
+const MURTH_JS: &str = include_str!("../templates/murth.js");
 
 const SCRIPT: &str = r#"const $=s=>document.querySelectorAll(s),now=Date.now();
 $('[data-from],[data-until]').forEach(e=>{const f=e.dataset.from,u=e.dataset.until;if((f&&now<Date.parse(f))||(u&&now>Date.parse(u)))e.hidden=true});
@@ -273,12 +276,12 @@ fn section(data: &Data, s: &Section, items: &[&Item], offset: usize) -> Markup {
     };
     html! {
         @if s.collapsible {
-            details class="section collapsible" style=[style] open[!s.collapsed] {
+            details class="section collapsible" style=[style] data-shape=[s.shape.as_deref()] open[!s.collapsed] {
                 summary class="section-head" { (head) }
                 (cards)
             }
         } @else {
-            section class="section" style=[style] {
+            section class="section" style=[style] data-shape=[s.shape.as_deref()] {
                 @if has_head { header class="section-head" { (head) } }
                 (cards)
             }
@@ -516,6 +519,7 @@ fn shell(data: &Data, site: &Site, root: &str, current: &str, meta: &Meta, split
                     }
                 }
                 script { (PreEscaped(SCRIPT)) }
+                @if data.template == "murth" && data.animations { script { (PreEscaped(MURTH_JS)) } }
             }
         }
     }

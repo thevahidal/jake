@@ -18,7 +18,7 @@
 
 - **One file.** Your profile and links live in `data.toml`.
 - **Free hosting.** GitHub builds and hosts your site.
-- **11 themes.** All with light and dark modes, or write your own.
+- **12 themes.** All with light and dark modes, or write your own.
 - **Room to grow.** Add Markdown pages, a blog, search and more languages when you need them.
 - **Ready to share.** Link previews, a sitemap and structured data are built in.
 
