@@ -10,7 +10,7 @@
   <br />
   <br />
   <a href="https://thevahidal.github.io/jake">
-      <img src='docs/screenshot.png' alt='A Jake site using the grid theme'>
+      <img src='docs/screenshot.png' alt='The Jake demo site using the catppuccin theme'>
   </a>
 </div>
 
