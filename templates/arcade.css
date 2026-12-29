@@ -56,6 +56,7 @@ h1 { font-weight: 900; line-height: .95; letter-spacing: -.035em; text-wrap: bal
   -webkit-mask: linear-gradient(#000 68%, transparent); mask: linear-gradient(#000 68%, transparent);
   transition: scale .5s cubic-bezier(.2, .7, .2, 1);
 }
+.items.grid .card { overflow: hidden; isolation: isolate; }
 .card:hover .thumb { scale: 1.05; }
 .card.featured .badge { position: absolute; top: 1rem; left: 1rem; rotate: -4deg; padding: .3rem .75rem; font-size: .8rem; font-weight: 900; box-shadow: 0 3px 0 color-mix(in srgb, var(--accent), #000 40%); }
 

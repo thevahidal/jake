@@ -26,20 +26,23 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    env:
+      # Jake's own repo publishes site/; copies publish the root data.toml
+      SITE: ${{ github.repository == 'thevahidal/jake' && 'site' || '.' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Run the Jake's Generator
-        run: cargo run --release
+        working-directory: ${{ env.SITE }}
+        run: cargo run --release --manifest-path "$GITHUB_WORKSPACE/Cargo.toml"
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload dist directory
-          path: "./dist"
+          path: ${{ env.SITE }}/dist
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

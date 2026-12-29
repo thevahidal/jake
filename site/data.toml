@@ -1,0 +1,178 @@
+name = "Jake"
+description = "Your one-link website, free on GitHub. Edit one file, push, and it's live."
+keywords = "Jake, one-link website, link in bio, Linktree alternative, GitHub Pages, static site generator, Rust"
+image = "logo.png"
+base_url = "https://thevahidal.github.io/jake"
+gtag_id = "G-XLJ81DCZFV"
+
+template = "arcade"
+theme = "system"
+theme_toggle = true
+share = true
+primary_color = "#d81b60"
+footer_text = "Free and open source under the MIT license."
+
+custom_css = """
+.place-hero .card:first-child { background: var(--accent); border-color: transparent; color: var(--accent-fg); }
+.items.banner .thumb { display: none; }
+main .items.grid { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+main .items.grid .card { align-items: flex-start; justify-content: flex-start; text-align: left; }
+"""
+
+[content]
+pages = "content"
+
+[[collections]]
+name = "Docs"
+folder = "content/docs"
+url = "docs"
+description = "Everything you need to build and publish a site with Jake."
+sort = "order"
+filters = []
+feed = false
+[collections.text]
+all_items = "\u2190 All docs"
+
+[[collections]]
+name = "Blog"
+folder = "content/blog"
+url = "blog"
+description = "News and releases from the Jake project."
+
+[[footer_links]]
+title = "GitHub"
+url = "https://github.com/thevahidal/jake"
+[[footer_links]]
+title = "Marketplace"
+url = "https://github.com/marketplace/actions/jake-site-builder"
+[[footer_links]]
+title = "Report a problem"
+url = "https://github.com/thevahidal/jake/issues"
+
+[[sections]]
+place = "top"
+layout = "banner"
+source = "blog"
+limit = 1
+days = 30
+
+[[sections]]
+place = "hero"
+layout = "row"
+[[sections.items]]
+title = "Get started"
+url = "docs/getting-started/"
+[[sections.items]]
+title = "GitHub"
+icon = "github"
+url = "https://github.com/thevahidal/jake"
+[[sections.items]]
+title = "Marketplace"
+icon = "githubactions"
+url = "https://github.com/marketplace/actions/jake-site-builder"
+
+[[sections]]
+[[sections.items]]
+featured = true
+image = "how-it-works.webp"
+title = "One file in, a website out"
+description = "Write your name and links in data.toml. Jake turns it into a fast static site and GitHub hosts it for free."
+url = "docs/getting-started/"
+
+[[sections]]
+title = "Small file, full website"
+description = "Start with a page of links. Add the rest when you need it."
+layout = "grid"
+[[sections.items]]
+title = "Links and embeds"
+description = "Cards, grids, banners, videos and email forms, with badges and scheduled links."
+url = "docs/home-page/"
+[[sections.items]]
+title = "Pages and a blog"
+description = "Drop in Markdown files. Get listings, filters, search and an Atom feed."
+url = "docs/pages-and-blog/"
+[[sections.items]]
+title = "11 themes"
+description = "Light and dark in every one. Change a color or write your own."
+url = "docs/themes/"
+[[sections.items]]
+title = "Many languages"
+description = "A switcher, translated text and right-to-left layouts."
+url = "docs/languages/"
+[[sections.items]]
+title = "SEO built in"
+description = "Link previews, structured data, sitemap and robots.txt, without setup."
+url = "docs/pages-and-blog/"
+[[sections.items]]
+title = "Easy updates"
+description = "Build with the GitHub Action and new versions arrive on your next deploy."
+url = "docs/publishing/"
+
+[[sections]]
+title = "Pick a look"
+description = "The same site in every built-in theme. Switching is one line."
+layout = "grid"
+[[sections.items]]
+title = "Catppuccin"
+image = "theme-catppuccin.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Tokyo Night"
+image = "theme-tokyo-night.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Rosé Pine"
+image = "theme-rose-pine.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Dracula"
+image = "theme-dracula.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Nord"
+image = "theme-nord.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Gruvbox"
+image = "theme-gruvbox.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "GitHub"
+image = "theme-github.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Solarized"
+image = "theme-solarized.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Vercel"
+image = "theme-vercel.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Grid"
+image = "theme-grid.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Arcade"
+image = "theme-arcade.webp"
+url = "docs/themes/"
+[[sections.items]]
+title = "Your own"
+image = "theme-custom.webp"
+url = "docs/themes/"
+
+[[sections]]
+title = "Made with Jake"
+layout = "compact"
+[[sections.items]]
+title = "thevahidal"
+description = "Personal site and blog"
+url = "https://thevahidal.github.io/"
+[[sections.items]]
+title = "This website"
+description = "Its whole source is one data.toml and a few Markdown files"
+url = "https://github.com/thevahidal/jake/tree/main/site"
+[[sections.items]]
+title = "Add yours"
+description = "Open a pull request and join Jake's friends"
+url = "https://github.com/thevahidal/jake#jakes-friends"

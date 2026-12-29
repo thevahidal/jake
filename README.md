@@ -6,11 +6,11 @@
   Jake is a tool that allows you to effortlessly create your one-link website and deploy it on your GitHub account.
   <br />
   <br />
-  <a href="https://thevahidal.github.io/jake">Demo</a>
+  <a href="https://thevahidal.github.io/jake">Website</a> · <a href="https://thevahidal.github.io/jake/docs/">Docs</a>
   <br />
   <br />
   <a href="https://thevahidal.github.io/jake">
-      <img src='docs/screenshot.png' alt='The Jake demo site using the catppuccin theme'>
+      <img src='docs/screenshot.png' alt='The Jake website, built with Jake using the arcade theme'>
   </a>
 </div>
 
@@ -40,7 +40,7 @@ Open `data.toml` and edit it. Pick a look with `template`, then add your links.
 name = "Your Name"
 description = "A short bio"
 image = "me.jpeg"            # file inside dist/img/, or a full URL
-base_url = "https://<yourusername>.github.io"
+base_url = "https://<yourusername>.github.io"  # add /repo-name if your repo has another name
 template = "catppuccin"      # see below
 primary_color = "#8b5cf6"
 
@@ -181,7 +181,7 @@ lang = "en"
 dir = "auto"            # ltr or rtl; auto picks rtl for ar, fa, he, ur...
 label = "English"       # shown in the language switcher
 
-[text]                  # every word Jake adds, e.g. to translate
+[text]                  # navigation and footer words, e.g. to translate
 home = "Home"
 made_with = "Made with"
 new = "New"             # badge on banners filled from a source
