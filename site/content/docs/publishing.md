@@ -47,3 +47,19 @@ jobs:
 ## Your own domain
 
 In your repository, open **Settings**, then **Pages**, and enter your domain under **Custom domain**. Follow GitHub's DNS instructions, then set `base_url` in `data.toml` to the new address.
+
+## Update a full copy
+
+If your repository contains Jake's source, the simplest update is to switch to the action above. To keep the source, back up `data.toml`, then merge the latest version:
+
+```bash
+git remote add upstream https://github.com/thevahidal/jake.git
+git fetch upstream
+git merge upstream/main --allow-unrelated-histories
+```
+
+A repository made from the template shares no history with Jake, so expect conflicts the first time. Keep your own version of `data.toml`.
+
+## Deploy by hand
+
+Open the **Actions** tab, choose the deploy workflow and select **Run workflow**.

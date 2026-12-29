@@ -58,3 +58,5 @@ cargo run --release -- new-theme mytheme
 ```
 
 This writes `mytheme.css`, a short file of color variables. Edit it, then set `template = "mytheme.css"`.
+
+Use `light-dark(#fff, #111)` to give a color a light and a dark value. For a dark-only theme, set `color-scheme: dark`.
