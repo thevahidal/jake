@@ -1,5 +1,8 @@
-name: Jake
+name: Jake Site Builder
 description: Build a Jake site from data.toml, content/ and dist/img.
+branding:
+  icon: link
+  color: purple
 inputs:
   config:
     description: Path to the config file
