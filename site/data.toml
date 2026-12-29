@@ -169,6 +169,10 @@ title = "thevahidal"
 description = "Personal site and blog"
 url = "https://thevahidal.github.io/"
 [[sections.items]]
+title = "Ham on Ray Games"
+description = "Small, strange games, many playable in your browser"
+url = "https://hamonraygames.github.io/"
+[[sections.items]]
 title = "This website"
 description = "Its whole source is one data.toml and a few Markdown files"
 url = "https://github.com/thevahidal/jake/tree/main/site"

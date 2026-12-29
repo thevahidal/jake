@@ -90,6 +90,7 @@ Bug reports and pull requests are welcome in [issues](https://github.com/thevahi
 Sites made with Jake:
 
 - [thevahidal](https://thevahidal.github.io/) ([source](https://github.com/thevahidal/thevahidal.github.io))
+- [Ham on Ray Games](https://hamonraygames.github.io/) ([source](https://github.com/hamonraygames/hamonraygames.github.io))
 
 Made one? Open a pull request and add it to the list.
 
