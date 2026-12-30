@@ -19,6 +19,7 @@ fn watch_paths(config: &str, data: &Data) -> Vec<PathBuf> {
     watch.extend(data.collections.iter().map(|c| PathBuf::from(&c.folder)));
     watch.extend(data.template.ends_with(".css").then(|| PathBuf::from(&data.template)));
     watch.extend(data.custom_css_file.iter().map(PathBuf::from));
+    watch.extend(data.sections.iter().filter_map(|s| s.shape.as_ref()).filter(|f| f.ends_with(".glsl")).map(PathBuf::from));
     watch
 }
 
@@ -46,6 +47,13 @@ fn build(o: &Options) -> Result<Vec<PathBuf>, String> {
         if let Some(t) = &o.template { data.template = t.clone(); }
         if data.theme == "system" { data.theme = "auto".into(); }
         data.validate()?;
+        // A shape can be a drawing in the site's own folder
+        for s in &mut data.sections {
+            let Some(file) = s.shape.as_ref().filter(|f| f.ends_with(".glsl")) else { continue };
+            s.drawing = Some(fs::read_to_string(file).map_err(|e| format!("shape {file}: {e}"))?);
+            // A script of the same name lets visitors play with it
+            s.play = fs::read_to_string(file.replace(".glsl", ".js")).ok();
+        }
         Ok(data)
     };
     let mut datas = vec![load(raw.clone())?];

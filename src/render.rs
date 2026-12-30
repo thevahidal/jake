@@ -282,6 +282,8 @@ fn section(data: &Data, s: &Section, items: &[&Item], offset: usize) -> Markup {
             }
         } @else {
             section class="section" style=[style] data-shape=[s.shape.as_deref()] {
+                @if let Some(code) = &s.drawing { script type="x-shader" { (PreEscaped(code)) } }
+                @if let Some(code) = &s.play { script type="x-play" { (PreEscaped(code)) } }
                 @if has_head { header class="section-head" { (head) } }
                 (cards)
             }

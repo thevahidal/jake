@@ -156,6 +156,10 @@ pub struct Section {
     pub direction: Option<String>,
     pub item_style: String,
     pub shape: Option<String>,
+    #[serde(skip)]
+    pub drawing: Option<String>,
+    #[serde(skip)]
+    pub play: Option<String>,
     pub icon_size: Option<String>,
     pub collapsible: bool,
     pub collapsed: bool,
@@ -248,6 +252,8 @@ impl Default for Section {
             direction: None,
             item_style: "outline".into(),
             shape: None,
+            drawing: None,
+            play: None,
             icon_size: None,
             collapsible: false,
             collapsed: false,

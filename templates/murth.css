@@ -29,10 +29,31 @@ h1, h2, h3 { font-weight: 300; }
 .staged body { touch-action: pan-y; }
 .staged .page { padding-block: 0 2rem; }
 .staged .hero { min-height: 100vh; min-height: 100svh; scroll-snap-align: start; }
-.staged [data-shape] { min-height: 100vh; min-height: 100svh; margin: 0; scroll-snap-align: start; }
+/* Room for the orb above the title */
+.with-orb .hero h1 { margin-top: min(41svh, 78vw); font-size: clamp(3.4rem, 11vw, 7rem); }
+.hero [data-shape] { display: none; }
+.staged main [data-shape] { min-height: 100vh; min-height: 100svh; margin: 0; scroll-snap-align: start; }
 .staged [data-shape]:not([data-shape="ask"]) > .section-head { position: fixed; inset: auto 1.25rem 12vh; margin: 0; opacity: 0; transition: opacity .9s; pointer-events: none; }
 .staged [data-shape].now > .section-head { opacity: 1; }
-.staged [data-shape] h2 { font-size: 1.15rem; font-weight: 400; color: var(--muted); }
+.staged main [data-shape]:not([data-shape="ask"]) > .section-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.staged [data-shape]:not([data-shape="ask"]) > .section-head p { filter: blur(14px); letter-spacing: .14em; transition: filter 1.8s .5s, letter-spacing 2.4s .3s cubic-bezier(.2, .7, .2, 1); }
+.staged [data-shape].now > .section-head p { filter: none; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) { .staged [data-shape] > .section-head p { filter: none !important; letter-spacing: 0 !important; transition: none !important; } }
+.staged main [data-shape]:not([data-shape="ask"]) > .items { position: fixed; inset: auto 1.25rem 5vh; visibility: hidden; opacity: 0; transition: opacity .9s; }
+.staged main [data-shape].now > .items { visibility: visible; opacity: 1; }
+.staged main [data-shape]:not([data-shape="ask"]):has(.items > *) > .section-head { bottom: calc(5vh + 4.6rem); }
+.staged main [data-shape] > .section-head p { margin-top: .5rem; font-size: clamp(1.4rem, 3.4vw, 2rem); max-width: 46rem; font-weight: 300; line-height: 1.3; color: var(--fg); text-wrap: balance; }
+.staged main [data-shape] a[href="#"] .desc { display: none; }
+/* Several switches make a list to tick off, with notes as captions above it. The dots draw it; this is what you touch */
+.staged main .todo.todo > .items { inset: 48vh 0 auto; grid-template-rows: 8vh; width: min(94vw, 1300px); margin-inline: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; justify-items: center; }
+.todo .rise { animation: none; }
+.todo .items > .note { align-self: start; margin: 0; padding: 0; font-size: 1rem; }
+.todo .items > a { grid-column: 1 / -1; width: min(100% - 2rem, 23rem); display: flex; justify-content: flex-start; padding: 0 0 0 2.6rem; height: clamp(2.75rem, 6.6vh, 3.6rem); align-items: center; text-align: start; }
+.todo .items > a .title { font-size: 1.25rem; }
+.staged main .todo.todo .items:has(.card:hover) .card:not(:hover) { opacity: 1; }
+.staged main .todo.todo.todo > .section-head { bottom: 5vh; }
+.staged main .todo.todo > .section-head p { font-size: 1.15rem; filter: none; letter-spacing: 0; transition: none; }
+.staged .todo :is(.note, .title, .section-head p), .staged main .todo.todo > .section-head p { color: transparent; }
 .staged [data-shape="ask"] { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 9vh; }
 .staged [data-shape="ask"] .section-head { margin: 0 0 1.5rem; }
 .ask { width: min(100%, 26rem); padding: .6rem 0; font: 400 1.25rem var(--font); text-align: center; color: var(--fg); background: none; border: 0; border-bottom: 1px solid var(--card-border); border-radius: 0; outline: 0; transition: border-color .4s; }
